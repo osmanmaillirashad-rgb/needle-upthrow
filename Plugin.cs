@@ -9,8 +9,9 @@ namespace NeedleUpthrow
 {
     /// <summary>
     /// Needle Upthrow: новый приём для Hornet, бросок иглы вверх.
-    /// Сейчас в моде только разведка (<see cref="Recon"/>): он выгружает в файл устройство
-    /// автомата "Harpoon Dash" и анимации Hornet, чтобы понять, как встроить новый бросок.
+    /// Сейчас в моде только разведка (<see cref="Recon"/> и <see cref="HarpoonProbe"/>): мод выгружает в файл
+    /// устройство автомата "Harpoon Dash", объекты броска, слои и анимации Hornet, а в лог пишет,
+    /// что происходит при броске иглы. Игру он не меняет.
     /// </summary>
     [BepInPlugin(PluginInfo.Guid, PluginInfo.Name, PluginInfo.Version)]
     public class Plugin : BaseUnityPlugin
@@ -23,6 +24,7 @@ namespace NeedleUpthrow
         internal static ConfigEntry<string> ReconFsmNames;
         internal static ConfigEntry<string> ReconClipFilter;
         internal static ConfigEntry<float> ReconDelay;
+        internal static ConfigEntry<bool> ProbeEnabled;
 
         private bool _reconDone;
         private float _heroSeenAt = -1f;
@@ -41,7 +43,7 @@ namespace NeedleUpthrow
             ReconEnabled = Config.Bind("Recon", "Enabled", true,
                 "Разведка: один раз за запуск игры выгрузить в файл BepInEx\\needle-upthrow-recon.txt " +
                 "устройство автоматов Hornet и список её анимаций. Нужна только для разработки.");
-            ReconFsmNames = Config.Bind("Recon", "FsmNames", "Harpoon Dash",
+            ReconFsmNames = Config.Bind("Recon", "FsmNames", "",
                 "Автоматы Hornet (через запятую), которые выгружаются целиком: состояния, действия, переходы. " +
                 "Список всех остальных автоматов выгружается кратко.");
             ReconClipFilter = Config.Bind("Recon", "ClipFilter", "harpoon,needle,throw,look,up",
@@ -50,8 +52,13 @@ namespace NeedleUpthrow
             ReconDelay = Config.Bind("Recon", "DelaySeconds", 3f,
                 "Сколько секунд ждать после появления героя, прежде чем выгружать (автоматы должны успеть загрузиться).");
 
+            ProbeEnabled = Config.Bind("Recon", "LogHarpoon", true,
+                "Писать в лог каждый переход автомата броска иглы, нажатие «вверх» и результат луча вверх. " +
+                "Нужно только для разработки.");
+
             var harmony = new Harmony(PluginInfo.Guid);
             harmony.PatchAll();
+            HarpoonProbe.Apply(harmony);
 
             Logger.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} loaded");
         }
@@ -77,7 +84,7 @@ namespace NeedleUpthrow
     {
         public const string Guid = "silksong.needleupthrow";
         public const string Name = "Needle Upthrow";
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
     }
 
     /// <summary>Запоминает героя: HeroController.Update вызывается каждый кадр, пока герой в игре.</summary>

@@ -30,6 +30,7 @@ namespace NeedleUpthrow
             sb.AppendLine();
 
             int fsms = DumpFsms(sb, hero);
+            DumpWorld(sb, hero);
             int clips = DumpAnimations(sb, hero);
 
             File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
@@ -156,6 +157,152 @@ namespace NeedleUpthrow
                     catch (Exception e) { sb.AppendLine("    <error: " + e.Message + ">"); }
                 }
             }
+        }
+
+        // ---------- объекты броска иглы, слои, луч ----------
+
+        private static void DumpWorld(StringBuilder sb, HeroController hero)
+        {
+            sb.AppendLine("======== LAYERS (Unity layer index = name) ========");
+            for (int i = 0; i < 32; i++)
+            {
+                string n = LayerMask.LayerToName(i);
+                if (!string.IsNullOrEmpty(n)) sb.AppendLine($"  {i} = {n}");
+            }
+            sb.AppendLine();
+
+            sb.AppendLine("======== HERO ROOT ========");
+            DumpObject(sb, hero.transform, hero.transform);
+            sb.AppendLine();
+
+            sb.AppendLine("======== OBJECTS WITH \"Harpoon\" IN THEIR PATH (needle, damagers, breaker, tinker, effects) ========");
+            int count = 0;
+            foreach (var tr in hero.GetComponentsInChildren<Transform>(true))
+            {
+                if (tr == hero.transform) continue;
+                if (PathOf(tr).IndexOf("harpoon", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (++count > 80) { sb.AppendLine("... (more than 80, cut)"); break; }
+                DumpObject(sb, tr, hero.transform);
+            }
+            sb.AppendLine();
+
+            sb.AppendLine("======== HarpoonDashRayCheck actions (private fields too) ========");
+            var pmType = FindType("PlayMakerFSM");
+            if (pmType == null) return;
+            foreach (var c in hero.GetComponentsInChildren(pmType, true))
+            {
+                if (!(Get(c, "FsmName") is string fn) || fn != "Harpoon Dash") continue;
+                var states = Get(Get(c, "Fsm"), "States") as Array;
+                if (states == null) continue;
+                foreach (var st in states)
+                {
+                    var actions = Get(st, "Actions") as Array;
+                    if (actions == null) continue;
+                    foreach (var a in actions)
+                    {
+                        string tn = a.GetType().Name;
+                        if (tn != "HarpoonDashRayCheck" && tn != "DamageEnemyRespond" && tn != "FireAtTarget") continue;
+                        sb.AppendLine($"state \"{Get(st, "Name")}\" :: {a.GetType().FullName}");
+                        sb.AppendLine("    " + Obj(a, 0, true));
+                    }
+                }
+            }
+            sb.AppendLine();
+        }
+
+        private static void DumpObject(StringBuilder sb, Transform t, Transform root)
+        {
+            string rel = t == root ? "(hero)" : PathOf(t).Substring(PathOf(root).Length + 1);
+            sb.AppendLine($"-- {rel}  active={t.gameObject.activeSelf} layer={t.gameObject.layer}({LayerMask.LayerToName(t.gameObject.layer)}) tag={t.gameObject.tag}");
+            sb.AppendLine($"   localPos={t.localPosition} localEuler={t.localEulerAngles} localScale={t.localScale} worldPos={t.position}");
+            foreach (var comp in t.GetComponents<Component>())
+            {
+                if (comp == null || comp is Transform) continue;
+                var ct = comp.GetType();
+                string line = "   * " + ct.FullName;
+                if (ct.Name.EndsWith("Collider2D"))
+                {
+                    line += "  " + Obj(comp, 0, false, "enabled", "isTrigger", "offset", "size", "radius", "bounds", "pointCount", "usedByComposite");
+                }
+                else if (ct.Name.StartsWith("tk2d") || ct.Name.EndsWith("Renderer") || ct.Name == "PlayMakerFSM" || ct.Name == "Rigidbody2D")
+                {
+                    // сведения о них уже есть в других разделах
+                }
+                else if (ct.Namespace == null || !ct.Namespace.StartsWith("UnityEngine"))
+                {
+                    line += "  " + Obj(comp, 0, true);
+                }
+                sb.AppendLine(line);
+            }
+        }
+
+        /// <summary>Строка со значениями полей объекта (для компонентов игры и действий PlayMaker).</summary>
+        private static string Obj(object o, int depth, bool allFields, params string[] only)
+        {
+            if (o == null) return "null";
+            var parts = new List<string>();
+            var names = new HashSet<string>(only);
+            var flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+            int n = 0;
+            for (var t = o.GetType(); t != null && t != typeof(object) && t != typeof(MonoBehaviour) &&
+                                      t != typeof(Behaviour) && t != typeof(Component) && t.Name != "FsmStateAction"; t = t.BaseType)
+            {
+                foreach (var f in t.GetFields(flags))
+                {
+                    if (f.IsStatic || f.Name.Contains("k__BackingField")) continue;
+                    if (names.Count > 0 && !names.Contains(f.Name)) continue;
+                    if (++n > 60) break;
+                    parts.Add(f.Name + "=" + Val(SafeGet(() => f.GetValue(o)), depth + 1));
+                }
+                foreach (var p in t.GetProperties(flags))
+                {
+                    if (names.Count == 0 || !names.Contains(p.Name) || p.GetIndexParameters().Length != 0) continue;
+                    parts.Add(p.Name + "=" + Val(SafeGet(() => p.GetValue(o, null)), depth + 1));
+                }
+            }
+            if (names.Count > 0)
+            {
+                // свойства Unity (enabled, isTrigger, offset...) лежат в базовых типах
+                foreach (var nm in names)
+                {
+                    if (parts.Any(x => x.StartsWith(nm + "="))) continue;
+                    var p = o.GetType().GetProperty(nm, BindingFlags.Public | BindingFlags.Instance);
+                    if (p != null && p.GetIndexParameters().Length == 0)
+                        parts.Add(nm + "=" + Val(SafeGet(() => p.GetValue(o, null)), depth + 1));
+                }
+            }
+            return "{" + string.Join(", ", parts) + "}";
+        }
+
+        private static object SafeGet(Func<object> get)
+        {
+            try { return get(); }
+            catch (Exception e) { return "<error: " + e.GetType().Name + ">"; }
+        }
+
+        private static string Val(object v, int depth)
+        {
+            if (v == null) return "null";
+            var t = v.GetType();
+            if (t.Name == "LayerMask")
+            {
+                int mask = (int)SafeGet(() => t.GetProperty("value").GetValue(v, null));
+                var ls = new List<string>();
+                for (int i = 0; i < 32; i++)
+                    if ((mask & (1 << i)) != 0) ls.Add(i + ":" + LayerMask.LayerToName(i));
+                return "LayerMask[" + string.Join(" ", ls) + "]";
+            }
+            if (v is Array a)
+            {
+                if (depth > 2) return $"{t.GetElementType()?.Name}[{a.Length}]";
+                return "[" + string.Join("; ", a.Cast<object>().Take(10).Select(x => Val(x, depth + 1))) +
+                       (a.Length > 10 ? $"; …{a.Length}" : "") + "]";
+            }
+            bool plain = t.IsPrimitive || t.IsEnum || v is string || v is UnityEngine.Object ||
+                         t.Namespace == "UnityEngine" || t.Name.StartsWith("Fsm") || t.Name == "FsmEvent";
+            if (!plain && depth <= 2 && (t.IsValueType || t.IsClass) && t.Namespace?.StartsWith("System") != true)
+                return t.Name + Obj(v, depth, true);
+            return Fmt(v, depth);
         }
 
         // ---------- анимации tk2d ----------
