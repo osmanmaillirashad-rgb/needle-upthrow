@@ -54,14 +54,22 @@ namespace NeedleUpthrow
                 if (_pmFsmName.GetValue(c, null) as string == FsmName) _fsm = _pmFsm.GetValue(c, null);
         }
 
+        internal static bool IsHarpoonFsm(object fsm)
+        {
+            FindFsm();
+            return fsm != null && _fsm != null && ReferenceEquals(fsm, _fsm);
+        }
+
         private static void Postfix(object __instance, object state)
         {
             try
             {
-                if (!Plugin.ProbeEnabled.Value || state == null) return;
+                if (state == null) return;
                 FindFsm();
                 if (_fsm == null || !ReferenceEquals(__instance, _fsm)) return;
                 string name = _stateName.GetValue(state, null) as string;
+                UpThrow.OnState(name);
+                if (!Plugin.ProbeEnabled.Value) return;
                 Plugin.Log.LogInfo($"[Harpoon] t={Time.time:F2} state '{name}'");
                 if (name == "Antic") LogInput("Antic");
                 if (name == "Dir") ProbeUp();

@@ -25,6 +25,9 @@ namespace NeedleUpthrow
         internal static ConfigEntry<string> ReconClipFilter;
         internal static ConfigEntry<float> ReconDelay;
         internal static ConfigEntry<bool> ProbeEnabled;
+        internal static ConfigEntry<bool> UpEnabled;
+        internal static ConfigEntry<float> UpRange;
+        internal static ConfigEntry<float> UpWidth;
 
         private bool _reconDone;
         private float _heroSeenAt = -1f;
@@ -56,9 +59,17 @@ namespace NeedleUpthrow
                 "Писать в лог каждый переход автомата броска иглы, нажатие «вверх» и результат луча вверх. " +
                 "Нужно только для разработки.");
 
+            UpEnabled = Config.Bind("Upthrow", "Enabled", true,
+                "Бросок иглы вверх: если при броске зажата «вверх» и над головой есть враг, игла летит к нему.");
+            UpRange = Config.Bind("Upthrow", "Range", 9f,
+                "Дальность броска вверх (обычный бросок иглы вбок примерно 9,25).");
+            UpWidth = Config.Bind("Upthrow", "Width", 1.6f,
+                "Ширина полосы над головой, в которой ищется враг.");
+
             var harmony = new Harmony(PluginInfo.Guid);
             harmony.PatchAll();
             HarpoonProbe.Apply(harmony);
+            UpThrow.Apply(harmony);
 
             Logger.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} loaded");
         }
@@ -84,7 +95,7 @@ namespace NeedleUpthrow
     {
         public const string Guid = "silksong.needleupthrow";
         public const string Name = "Needle Upthrow";
-        public const string Version = "0.2.0";
+        public const string Version = "0.3.0";
     }
 
     /// <summary>Запоминает героя: HeroController.Update вызывается каждый кадр, пока герой в игре.</summary>
