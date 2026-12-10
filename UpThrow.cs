@@ -25,6 +25,9 @@ namespace NeedleUpthrow
 
         /// <summary>Идёт ли сейчас бросок вверх (с момента подмены поиска до начала следующего броска).</summary>
         internal static bool Active;
+        /// <summary>С начала броска (замах) известно, что бросок будет вверх: над головой есть враг и зажата «вверх».</summary>
+        internal static bool Intent;
+        internal static bool WantsUpPose => Active || Intent;
         private static float _needleY;
 
         private static Type _fsmEventType;
@@ -80,6 +83,7 @@ namespace NeedleUpthrow
                 if (!FindEnemyAbove(hero, out GameObject enemy, out float needleY, out string why))
                 {
                     Plugin.Log.LogInfo("[Upthrow] no target above (" + why + "): normal throw");
+                    Intent = false;
                     return true;
                 }
 
@@ -102,6 +106,21 @@ namespace NeedleUpthrow
                 Plugin.Log.LogError("UpThrow prefix failed, falling back to normal throw: " + e);
                 Active = false;
                 return true;
+            }
+        }
+
+        /// <summary>В начале броска (замах) смотрим, будет ли он вверх: нужно, чтобы замах уже был нарисован «вверх».</summary>
+        private static bool GuessUp(HeroController hero)
+        {
+            try
+            {
+                return Plugin.UpEnabled.Value && HarpoonProbe.UpHeld() &&
+                       FindEnemyAbove(hero, out _, out _, out _);
+            }
+            catch (Exception e)
+            {
+                Plugin.Dbg("[Upthrow] GuessUp failed: " + e.Message);
+                return false;
             }
         }
 
@@ -173,7 +192,9 @@ namespace NeedleUpthrow
                 case "Cancel All":
                     if (Active) Plugin.Dbg("[Upthrow] reset on " + state);
                     Active = false;
+                    Intent = false;
                     ResetGeometry(hero);
+                    if (state == "Antic") Intent = GuessUp(hero);
                     break;
                 case "Enemy Needle L":
                 case "Enemy Needle R":

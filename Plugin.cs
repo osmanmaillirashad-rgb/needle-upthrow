@@ -26,6 +26,8 @@ namespace NeedleUpthrow
         internal static ConfigEntry<float> ReconDelay;
         internal static ConfigEntry<bool> ProbeEnabled;
         internal static ConfigEntry<bool> UpEnabled;
+        internal static ConfigEntry<bool> UpPoses;
+        internal static string PluginPath;
         internal static ConfigEntry<bool> FramesExport, FramesForce;
         internal static ConfigEntry<string> FramesClips, FramesLibrary;
         internal static ConfigEntry<float> FramesScale;
@@ -64,6 +66,10 @@ namespace NeedleUpthrow
 
             UpEnabled = Config.Bind("Upthrow", "Enabled", true,
                 "Бросок иглы вверх: если при броске зажата «вверх» и над головой есть враг, игла летит к нему.");
+            UpPoses = Config.Bind("Upthrow", "Poses", true,
+                "Рисовать Hornet в бросках вверх своими позами из папки frames рядом с DLL. " +
+                "Нет картинок или выключено: родные горизонтальные позы.");
+            PluginPath = Info.Location;
             UpRange = Config.Bind("Upthrow", "Range", 9f,
                 "Дальность броска вверх (обычный бросок иглы вбок примерно 9,25).");
             UpWidth = Config.Bind("Upthrow", "Width", 1.6f,
@@ -92,6 +98,11 @@ namespace NeedleUpthrow
 
         private bool _framesDone;
 
+        private void LateUpdate()
+        {
+            UpPose.Tick();
+        }
+
         private void Update()
         {
             if (Hero == null) return;
@@ -117,7 +128,7 @@ namespace NeedleUpthrow
     {
         public const string Guid = "silksong.needleupthrow";
         public const string Name = "Needle Upthrow";
-        public const string Version = "0.4.0";
+        public const string Version = "0.5.0";
     }
 
     /// <summary>Запоминает героя: HeroController.Update вызывается каждый кадр, пока герой в игре.</summary>
