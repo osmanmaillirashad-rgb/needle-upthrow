@@ -32,10 +32,12 @@ PAIRS = {
 
 def chroma_key(img):
     a = np.asarray(img.convert("RGB")).astype(np.float32)
-    # цвет фона по рамке картинки
-    border = np.concatenate([a[:6].reshape(-1, 3), a[-6:].reshape(-1, 3),
-                             a[:, :6].reshape(-1, 3), a[:, -6:].reshape(-1, 3)])
-    key = np.median(border, axis=0)
+    # Цвет фона: медиана по «розовым» пикселям (по краю брать нельзя: у части картинок белая рамка).
+    flat = a.reshape(-1, 3)
+    pink = flat[(flat[:, 0] > 180) & (flat[:, 2] > 180) & (flat[:, 1] < 90)]
+    if len(pink) == 0:
+        raise SystemExit("не нашёл розовый фон")
+    key = np.median(pink, axis=0)
     d = np.sqrt(((a - key) ** 2).sum(axis=2))
     alpha = np.clip((d - 45.0) / (120.0 - 45.0), 0.0, 1.0)
     rgb = a.copy()
@@ -53,6 +55,12 @@ def chroma_key(img):
     soft = alpha < 0.999
     rgb[..., 0] -= np.where(soft, spill, 0.0)
     rgb[..., 2] -= np.where(soft, spill, 0.0)
+    # белая рамка по краю картинки (бывает у ChatGPT): персонаж до края не доходит
+    m = 14
+    alpha[:m] = 0
+    alpha[-m:] = 0
+    alpha[:, :m] = 0
+    alpha[:, -m:] = 0
     out = np.dstack([np.clip(rgb, 0, 255), alpha * 255.0]).astype(np.uint8)
     return Image.fromarray(out, "RGBA")
 
