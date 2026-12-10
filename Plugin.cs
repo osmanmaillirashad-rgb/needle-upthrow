@@ -26,6 +26,9 @@ namespace NeedleUpthrow
         internal static ConfigEntry<float> ReconDelay;
         internal static ConfigEntry<bool> ProbeEnabled;
         internal static ConfigEntry<bool> UpEnabled;
+        internal static ConfigEntry<bool> FramesExport, FramesForce;
+        internal static ConfigEntry<string> FramesClips, FramesLibrary;
+        internal static ConfigEntry<float> FramesScale;
         internal static ConfigEntry<float> UpRange;
         internal static ConfigEntry<float> UpWidth;
 
@@ -66,6 +69,19 @@ namespace NeedleUpthrow
             UpWidth = Config.Bind("Upthrow", "Width", 1.6f,
                 "Ширина полосы над головой, в которой ищется враг.");
 
+            FramesExport = Config.Bind("Frames", "Export", true,
+                "Один раз выгрузить кадры анимаций Hornet в PNG, папка BepInEx\\needle-upthrow-frames. " +
+                "Это графика игры, она только для вдохновения и в репозиторий и в архив мода не попадает.");
+            FramesForce = Config.Bind("Frames", "Force", false,
+                "Выгрузить заново, даже если папка уже есть (старые PNG удаляются).");
+            FramesClips = Config.Bind("Frames", "Clips",
+                "Idle,LookUp,LookUpEnd,Harpoon Antic,Harpoon Throw,Harpoon Dash,Harpoon Catch,Harpoon Catch Back,Recoil Twirl,Harpoon Needle,Harpoon Needle Return,Harpoon Needle Wall Hit",
+                "Какие анимации выгружать (названия клипов через запятую).");
+            FramesLibrary = Config.Bind("Frames", "Library", "Knight",
+                "Из какой библиотеки анимаций брать клипы (пусто: из всех).");
+            FramesScale = Config.Bind("Frames", "Scale", 1f,
+                "Во сколько раз увеличить кадры при выгрузке (1 = родной размер игры).");
+
             var harmony = new Harmony(PluginInfo.Guid);
             harmony.PatchAll();
             HarpoonProbe.Apply(harmony);
@@ -74,19 +90,25 @@ namespace NeedleUpthrow
             Logger.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} loaded");
         }
 
+        private bool _framesDone;
+
         private void Update()
         {
-            if (_reconDone || !ReconEnabled.Value || Hero == null) return;
+            if (Hero == null) return;
             if (_heroSeenAt < 0f) _heroSeenAt = Time.unscaledTime;
             if (Time.unscaledTime - _heroSeenAt < ReconDelay.Value) return;
-            _reconDone = true;
-            try
+
+            if (!_reconDone && ReconEnabled.Value)
             {
-                Recon.Run(Hero);
+                _reconDone = true;
+                try { Recon.Run(Hero); }
+                catch (Exception e) { Log.LogError("Recon failed: " + e); }
             }
-            catch (Exception e)
+            if (!_framesDone && FramesExport.Value)
             {
-                Log.LogError("Recon failed: " + e);
+                _framesDone = true;
+                try { FrameExport.Run(Hero); }
+                catch (Exception e) { Log.LogError("Frame export failed: " + e); }
             }
         }
     }
@@ -95,7 +117,7 @@ namespace NeedleUpthrow
     {
         public const string Guid = "silksong.needleupthrow";
         public const string Name = "Needle Upthrow";
-        public const string Version = "0.3.0";
+        public const string Version = "0.4.0";
     }
 
     /// <summary>Запоминает героя: HeroController.Update вызывается каждый кадр, пока герой в игре.</summary>

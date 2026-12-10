@@ -355,7 +355,7 @@ namespace NeedleUpthrow
             return total;
         }
 
-        private static string SpriteName(object frame)
+        internal static string SpriteName(object frame)
         {
             try
             {
@@ -380,7 +380,7 @@ namespace NeedleUpthrow
 
         // ---------- вспомогательное ----------
 
-        private static Type FindType(string name)
+        internal static Type FindType(string name)
         {
             foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
             {
@@ -394,7 +394,7 @@ namespace NeedleUpthrow
             return null;
         }
 
-        private static object Get(object o, string name)
+        internal static object Get(object o, string name)
         {
             if (o == null) return null;
             var t = o.GetType();
