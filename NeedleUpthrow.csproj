@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>NeedleUpthrow</AssemblyName>
+    <RootNamespace>NeedleUpthrow</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!--
+    Укажите путь к папке игры, например:
+    dotnet build -p:SilksongDir="C:\Program Files (x86)\Steam\steamapps\common\Hollow Knight Silksong"
+  -->
+  <PropertyGroup>
+    <SilksongDir Condition="'$(SilksongDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Hollow Knight Silksong</SilksongDir>
+    <ManagedDir>$(SilksongDir)\Hollow Knight Silksong_Data\Managed</ManagedDir>
+    <BepInExCore>$(SilksongDir)\BepInEx\core</BepInExCore>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx">
+      <HintPath>$(BepInExCore)\BepInEx.dll</HintPath>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(BepInExCore)\0Harmony.dll</HintPath>
+    </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(ManagedDir)\Assembly-CSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(ManagedDir)\UnityEngine.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(ManagedDir)\UnityEngine.IMGUIModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <!--
+    После сборки копирует DLL в папку мода в игре (BepInEx\plugins\NeedleUpthrow), если она есть.
+    Игру перед сборкой надо закрыть: пока она запущена, DLL занята и не перезаписывается.
+    Отключить: dotnet build -p:CopyToGame=false
+  -->
+  <PropertyGroup>
+    <CopyToGame Condition="'$(CopyToGame)' == ''">true</CopyToGame>
+    <ModDir>$(SilksongDir)\BepInEx\plugins\NeedleUpthrow</ModDir>
+  </PropertyGroup>
+  <Target Name="CopyToGame" AfterTargets="Build" Condition="'$(CopyToGame)' == 'true' And Exists('$(ModDir)')">
+    <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(ModDir)" />
+    <Message Importance="high" Text="Needle Upthrow: DLL скопирована в $(ModDir)" />
+  </Target>
+
+</Project>
