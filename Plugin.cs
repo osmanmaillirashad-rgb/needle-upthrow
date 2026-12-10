@@ -27,7 +27,7 @@ namespace NeedleUpthrow
         internal static ConfigEntry<bool> ProbeEnabled;
         internal static ConfigEntry<bool> UpEnabled;
         internal static ConfigEntry<bool> UpPoses;
-        internal static string PluginPath;
+        internal static ConfigEntry<float> UpAngle, UpOffsetX, UpOffsetY;
         internal static ConfigEntry<bool> FramesExport, FramesForce;
         internal static ConfigEntry<string> FramesClips, FramesLibrary;
         internal static ConfigEntry<float> FramesScale;
@@ -67,9 +67,12 @@ namespace NeedleUpthrow
             UpEnabled = Config.Bind("Upthrow", "Enabled", true,
                 "Бросок иглы вверх: если при броске зажата «вверх» и над головой есть враг, игла летит к нему.");
             UpPoses = Config.Bind("Upthrow", "Poses", true,
-                "Рисовать Hornet в бросках вверх своими позами из папки frames рядом с DLL. " +
-                "Нет картинок или выключено: родные горизонтальные позы.");
-            PluginPath = Info.Location;
+                "Рисовать Hornet в броске, рывке и ловле повёрнутыми на 90° родными кадрами (головой вверх). " +
+                "Выключено: родные горизонтальные позы.");
+            UpAngle = Config.Bind("Upthrow", "PoseAngle", 90f,
+                "Угол поворота поз в градусах по часовой стрелке (90 = голова влево становится головой вверх).");
+            UpOffsetX = Config.Bind("Upthrow", "PoseOffsetX", 0f, "Сдвиг поз по X (в единицах игры, до зеркала).");
+            UpOffsetY = Config.Bind("Upthrow", "PoseOffsetY", 0f, "Сдвиг поз по Y (в единицах игры).");
             UpRange = Config.Bind("Upthrow", "Range", 9f,
                 "Дальность броска вверх (обычный бросок иглы вбок примерно 9,25).");
             UpWidth = Config.Bind("Upthrow", "Width", 1.6f,
@@ -128,7 +131,7 @@ namespace NeedleUpthrow
     {
         public const string Guid = "silksong.needleupthrow";
         public const string Name = "Needle Upthrow";
-        public const string Version = "0.5.0";
+        public const string Version = "0.5.1";
     }
 
     /// <summary>Запоминает героя: HeroController.Update вызывается каждый кадр, пока герой в игре.</summary>
