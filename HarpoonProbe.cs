@@ -54,6 +54,8 @@ namespace NeedleUpthrow
                 if (_pmFsmName.GetValue(c, null) as string == FsmName) _fsm = _pmFsm.GetValue(c, null);
         }
 
+        internal static object CurrentFsm { get { FindFsm(); return _fsm; } }
+
         internal static bool IsHarpoonFsm(object fsm)
         {
             FindFsm();

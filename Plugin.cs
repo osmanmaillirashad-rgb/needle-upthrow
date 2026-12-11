@@ -33,6 +33,7 @@ namespace NeedleUpthrow
         internal static ConfigEntry<float> FramesScale;
         internal static ConfigEntry<float> UpRange;
         internal static ConfigEntry<float> UpWidth;
+        internal static ConfigEntry<bool> UpWhiff;
 
         private bool _reconDone;
         private float _heroSeenAt = -1f;
@@ -75,8 +76,12 @@ namespace NeedleUpthrow
             UpOffsetY = Config.Bind("Upthrow", "PoseOffsetY", 0f, "Сдвиг поз по Y (в единицах игры).");
             UpRange = Config.Bind("Upthrow", "Range", 9f,
                 "Дальность броска вверх (обычный бросок иглы вбок примерно 9,25).");
-            UpWidth = Config.Bind("Upthrow", "Width", 1.6f,
-                "Ширина полосы над головой, в которой ищется враг.");
+            UpWidth = Config.Bind("Upthrow", "Width", 2.6f,
+                "Ширина полосы над головой, в которой ищется враг. Шире, потому что летающие враги дёргаются. " +
+                "Зона урона рывка вверх растягивается на ту же ширину.");
+            UpWhiff = Config.Bind("Upthrow", "Whiff", true,
+                "Бросок вверх без врага над головой: игла летит вверх и возвращается, Hornet на месте не подтягивается. " +
+                "Выключено: без врага бросок обычный, горизонтальный.");
 
             FramesExport = Config.Bind("Frames", "Export", true,
                 "Один раз выгрузить кадры анимаций Hornet в PNG, папка BepInEx\\needle-upthrow-frames. " +
@@ -104,6 +109,7 @@ namespace NeedleUpthrow
         private void LateUpdate()
         {
             UpPose.Tick();
+            UpThrow.Tick();
         }
 
         private void Update()
@@ -131,7 +137,7 @@ namespace NeedleUpthrow
     {
         public const string Guid = "silksong.needleupthrow";
         public const string Name = "Needle Upthrow";
-        public const string Version = "0.5.1";
+        public const string Version = "0.6.0";
     }
 
     /// <summary>Запоминает героя: HeroController.Update вызывается каждый кадр, пока герой в игре.</summary>

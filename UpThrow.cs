@@ -28,7 +28,14 @@ namespace NeedleUpthrow
         /// <summary>С начала броска (замах) известно, что бросок будет вверх: над головой есть враг и зажата «вверх».</summary>
         internal static bool Intent;
         internal static bool WantsUpPose => Active || Intent;
-        private static float _needleY;
+        /// <summary>Холостой бросок вверх: врага нет, игла летит вверх и возвращается, Hornet остаётся на месте.</summary>
+        internal static bool Whiff;
+        private static float _needleY, _whiffY, _blockDist;
+        private static string _state = "";
+        private static int _dashFrame;
+        private static Vector3 _dmgScale;
+        private static bool _scaled;
+        private static MethodInfo _fsmEventStr, _setState;
 
         private static Type _fsmEventType;
         private static MethodInfo _fsmEvent, _finish, _raycastAll;
@@ -52,6 +59,8 @@ namespace NeedleUpthrow
             }
             _actFsm = AccessTools.Property(actType, "Fsm");
             _fsmEvent = fsmType.GetMethod("Event", new[] { _fsmEventType });
+            _fsmEventStr = fsmType.GetMethod("Event", new[] { typeof(string) });
+            _setState = fsmType.GetMethod("SetState", new[] { typeof(string) });
             _finish = actType.GetMethod("Finish", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             _raycastAll = phys.GetMethod("BoxCastAll",
                 new[] { typeof(Vector2), typeof(Vector2), typeof(float), typeof(Vector2), typeof(float), typeof(int) });
@@ -82,9 +91,21 @@ namespace NeedleUpthrow
 
                 if (!FindEnemyAbove(hero, out GameObject enemy, out float needleY, out string why))
                 {
-                    Plugin.Log.LogInfo("[Upthrow] no target above (" + why + "): normal throw");
                     Intent = false;
-                    return true;
+                    if (!Plugin.UpWhiff.Value)
+                    {
+                        Plugin.Log.LogInfo("[Upthrow] no target above (" + why + "): normal throw");
+                        return true;
+                    }
+                    // холостой бросок: ставим цель над головой, дальше идёт путь «Air Needle» без рывка к игле
+                    float top = hero.transform.position.y + 0.5f + Plugin.UpRange.Value;
+                    if (_blockDist >= 0f) top = Mathf.Min(top, hero.transform.position.y + 0.5f + _blockDist - 0.5f);
+                    _whiffY = Mathf.Max(top, hero.transform.position.y + 1.3f);
+                    Whiff = true;
+                    SetValue(Field(__instance, "StoreHitPoint"), new Vector2(hero.transform.position.x, _whiffY));
+                    Plugin.Log.LogInfo($"[Upthrow] whiff ({why}): needle y={_whiffY:F2}, no pull");
+                    _finish.Invoke(__instance, null);
+                    return false;
                 }
 
                 _needleY = needleY;
@@ -129,6 +150,7 @@ namespace NeedleUpthrow
             enemy = null;
             needleY = 0f;
             why = "";
+            _blockDist = -1f;
             Vector2 origin = (Vector2)hero.transform.position + new Vector2(0f, 0.5f);
             float range = Plugin.UpRange.Value;
             int mask = (1 << LayerTerrain) | (1 << LayerEnemies);
@@ -148,6 +170,7 @@ namespace NeedleUpthrow
                     bool trig = (bool)col.GetType().GetProperty("isTrigger").GetValue(col, null);
                     if (trig) continue;
                     why = $"terrain '{go.name}' at {dist:F1}";
+                    _blockDist = dist;
                     return false;
                 }
                 if (go.GetComponentInParent<HealthManager>() == null) continue;
@@ -185,6 +208,8 @@ namespace NeedleUpthrow
         {
             var hero = Plugin.Hero;
             if (hero == null) return;
+            _state = state;
+            _dashFrame = Time.frameCount;
             switch (state)
             {
                 case "Antic":
@@ -192,9 +217,17 @@ namespace NeedleUpthrow
                 case "Cancel All":
                     if (Active) Plugin.Dbg("[Upthrow] reset on " + state);
                     Active = false;
+                    Whiff = false;
                     Intent = false;
                     ResetGeometry(hero);
                     if (state == "Antic") Intent = GuessUp(hero);
+                    break;
+                case "Air Needle L":
+                case "Air Needle R":
+                    if (Whiff) PlaceNeedle(hero, _whiffY);
+                    break;
+                case "Dash":
+                    if (Whiff) HaltDash(hero);
                     break;
                 case "Enemy Needle L":
                 case "Enemy Needle R":
@@ -222,25 +255,37 @@ namespace NeedleUpthrow
             return go != null ? go.transform : null;
         }
 
-        private static void PlaceUpward(HeroController hero)
+        private static void PlaceNeedle(HeroController hero, float y)
         {
             var needle = Needle(hero);
             if (needle != null)
             {
                 float sign = needle.localScale.x < 0f ? -1f : 1f;
                 var p = needle.position;
-                needle.position = new Vector3(hero.transform.position.x, _needleY, p.z);
+                needle.position = new Vector3(hero.transform.position.x, y, p.z);
                 // игла нарисована остриём к -X при масштабе +1; поворот на -90° * знак ставит остриё вверх
                 needle.rotation = Quaternion.Euler(0f, 0f, -90f * sign);
                 Plugin.Dbg($"[Upthrow] needle placed at {needle.position}, rotation z={-90f * sign}");
             }
             else Plugin.Log.LogWarning("[Upthrow] needle object not found");
+        }
+
+        private static void PlaceUpward(HeroController hero)
+        {
+            PlaceNeedle(hero, _needleY);
 
             // дети героя зеркалятся вместе с ним, поэтому один и тот же локальный поворот -90° даёт «вверх» в обе стороны
             foreach (var path in new[] { "Attacks/Harpoon Dash Damager", "Attacks/Harpoon Breaker", "Attacks/Harpoon Breaker Extend" })
             {
                 var t = Child(hero, path);
                 if (t != null) t.localRotation = Quaternion.Euler(0f, 0f, -90f);
+            }
+            // зона урона рывка 3 x 1.5 (длина x ширина); после поворота ширина смотрит вбок: растягиваем её до Width
+            var dmg = Child(hero, "Attacks/Harpoon Dash Damager");
+            if (dmg != null)
+            {
+                if (!_scaled) { _dmgScale = dmg.localScale; _scaled = true; }
+                dmg.localScale = new Vector3(_dmgScale.x, _dmgScale.y * Mathf.Max(1f, Plugin.UpWidth.Value / 1.5f), _dmgScale.z);
             }
         }
 
@@ -251,8 +296,61 @@ namespace NeedleUpthrow
                 var t = Child(hero, path);
                 if (t != null) t.localRotation = Quaternion.identity;
             }
+            if (_scaled)
+            {
+                var dmg = Child(hero, "Attacks/Harpoon Dash Damager");
+                if (dmg != null) dmg.localScale = _dmgScale;
+                _scaled = false;
+            }
             var needle = Needle(hero);
             if (needle != null) needle.rotation = Quaternion.identity;
+        }
+
+        // ---------- холостой бросок: без рывка к игле ----------
+
+        private static void StopHero(HeroController hero)
+        {
+            var t = Recon.FindType("Rigidbody2D");
+            var rb = t != null ? hero.GetComponent(t) : null;
+            if (rb == null) return;
+            var p = t.GetProperty("linearVelocity") ?? t.GetProperty("velocity");
+            p?.SetValue(rb, Vector2.zero, null);
+        }
+
+        /// <summary>Вход в состояние «Dash» при холостом броске: гасим скорость и просим автомат перейти к ловле.</summary>
+        private static void HaltDash(HeroController hero)
+        {
+            try
+            {
+                StopHero(hero);
+                var fsm = HarpoonProbe.CurrentFsm;
+                _fsmEventStr?.Invoke(fsm, new object[] { "CATCH" });
+                Plugin.Log.LogInfo("[Upthrow] whiff: pull skipped (CATCH sent)");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("UpThrow HaltDash failed: " + e.Message);
+            }
+        }
+
+        /// <summary>Страховка: если после входа в «Dash» автомат так и остался в нём, переключаем состояние сами.</summary>
+        internal static void Tick()
+        {
+            if (!Whiff || _state != "Dash" || Time.frameCount - _dashFrame < 2) return;
+            try
+            {
+                var hero = Plugin.Hero;
+                if (hero == null) return;
+                StopHero(hero);
+                _setState?.Invoke(HarpoonProbe.CurrentFsm, new object[] { "Hit Enemy?" });
+                Plugin.Log.LogWarning("[Upthrow] whiff: CATCH did not leave 'Dash', state forced");
+                _state = "";
+            }
+            catch (Exception e)
+            {
+                _state = "";
+                Plugin.Log.LogError("UpThrow Tick failed: " + e.Message);
+            }
         }
 
         private static void SetDamageDirection(HeroController hero, float angle)
