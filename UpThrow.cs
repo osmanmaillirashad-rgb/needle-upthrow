@@ -31,8 +31,7 @@ namespace NeedleUpthrow
         /// <summary>Холостой бросок вверх: врага нет, игла летит вверх и возвращается, Hornet остаётся на месте.</summary>
         internal static bool Whiff;
         private static float _needleY, _whiffY, _blockDist;
-        private static string _state = "";
-        private static int _dashFrame;
+        private static bool _pendingPull;
         private static Vector3 _dmgScale;
         private static bool _scaled;
         private static MethodInfo _fsmEventStr, _setState;
@@ -208,8 +207,6 @@ namespace NeedleUpthrow
         {
             var hero = Plugin.Hero;
             if (hero == null) return;
-            _state = state;
-            _dashFrame = Time.frameCount;
             switch (state)
             {
                 case "Antic":
@@ -218,6 +215,7 @@ namespace NeedleUpthrow
                     if (Active) Plugin.Dbg("[Upthrow] reset on " + state);
                     Active = false;
                     Whiff = false;
+                    _pendingPull = false;
                     Intent = false;
                     ResetGeometry(hero);
                     if (state == "Antic") Intent = GuessUp(hero);
@@ -317,15 +315,17 @@ namespace NeedleUpthrow
             p?.SetValue(rb, Vector2.zero, null);
         }
 
-        /// <summary>Вход в состояние «Dash» при холостом броске: гасим скорость и просим автомат перейти к ловле.</summary>
+        /// <summary>
+        /// Вход в состояние «Dash» при холостом броске: гасим скорость героя и просим Tick (в конце этого же кадра,
+        /// до того как действие «скорость по углу» успеет сработать снова) перевести автомат в штатный путь
+        /// «Pull Back» → «Catch Back»: игла возвращается к Hornet, рывка нет.
+        /// </summary>
         private static void HaltDash(HeroController hero)
         {
             try
             {
                 StopHero(hero);
-                var fsm = HarpoonProbe.CurrentFsm;
-                _fsmEventStr?.Invoke(fsm, new object[] { "CATCH" });
-                Plugin.Log.LogInfo("[Upthrow] whiff: pull skipped (CATCH sent)");
+                _pendingPull = true;
             }
             catch (Exception e)
             {
@@ -333,22 +333,29 @@ namespace NeedleUpthrow
             }
         }
 
-        /// <summary>Страховка: если после входа в «Dash» автомат так и остался в нём, переключаем состояние сами.</summary>
         internal static void Tick()
         {
-            if (!Whiff || _state != "Dash" || Time.frameCount - _dashFrame < 2) return;
+            if (!_pendingPull) return;
+            _pendingPull = false;
             try
             {
                 var hero = Plugin.Hero;
-                if (hero == null) return;
+                if (hero == null || !Whiff) return;
                 StopHero(hero);
-                _setState?.Invoke(HarpoonProbe.CurrentFsm, new object[] { "Hit Enemy?" });
-                Plugin.Log.LogWarning("[Upthrow] whiff: CATCH did not leave 'Dash', state forced");
-                _state = "";
+                var fsm = HarpoonProbe.CurrentFsm;
+                try
+                {
+                    _setState.Invoke(fsm, new object[] { "Pull Back" });
+                    Plugin.Log.LogInfo("[Upthrow] whiff: pull skipped, needle goes back (Pull Back)");
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning("[Upthrow] whiff: SetState(Pull Back) failed (" + e.Message + "), trying CATCH");
+                    _fsmEventStr.Invoke(fsm, new object[] { "CATCH" });
+                }
             }
             catch (Exception e)
             {
-                _state = "";
                 Plugin.Log.LogError("UpThrow Tick failed: " + e.Message);
             }
         }

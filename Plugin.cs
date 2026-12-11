@@ -89,9 +89,9 @@ namespace NeedleUpthrow
             FramesForce = Config.Bind("Frames", "Force", false,
                 "Выгрузить заново, даже если папка уже есть (старые PNG удаляются).");
             FramesClips = Config.Bind("Frames", "Clips",
-                "Idle,LookUp,LookUpEnd,Harpoon Antic,Harpoon Throw,Harpoon Dash,Harpoon Catch,Harpoon Catch Back,Recoil Twirl,Harpoon Needle,Harpoon Needle Return,Harpoon Needle Wall Hit",
+                "Ring Harpoon Connect,Ring Look Up,Ring Look Down,Weak Idle Look Up,NeedleThrow AnticA,NeedleThrow AnticG,NeedleThrow Throwing,NeedleThrow Out,NeedleThrow Catch,NeedleThrow Return,NeedleThrow Burst,NeedleThrow Thunk,Needle Fall,Needle Land,Harpoon Catch Back",
                 "Какие анимации выгружать (названия клипов через запятую).");
-            FramesLibrary = Config.Bind("Frames", "Library", "Knight",
+            FramesLibrary = Config.Bind("Frames", "Library", "",
                 "Из какой библиотеки анимаций брать клипы (пусто: из всех).");
             FramesScale = Config.Bind("Frames", "Scale", 1f,
                 "Во сколько раз увеличить кадры при выгрузке (1 = родной размер игры).");
@@ -137,7 +137,7 @@ namespace NeedleUpthrow
     {
         public const string Guid = "silksong.needleupthrow";
         public const string Name = "Needle Upthrow";
-        public const string Version = "0.6.0";
+        public const string Version = "0.6.1";
     }
 
     /// <summary>Запоминает героя: HeroController.Update вызывается каждый кадр, пока герой в игре.</summary>
