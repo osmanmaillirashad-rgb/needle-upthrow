@@ -55,6 +55,8 @@ namespace NeedleUpthrow
         // ---------- какой кадр рисуем ----------
 
         /// <summary>Определение родного спрайта текущего кадра, если анимация из тех, что поворачиваем.</summary>
+        private static float _bounceSince = -1f;
+
         private static object CurrentDef(HeroController hero, out bool antic)
         {
             antic = false;
@@ -77,13 +79,17 @@ namespace NeedleUpthrow
             string name = Recon.Get(clip, "name") as string;
             int frame = (int)_curFrame.GetValue(_animator, null);
 
-            // отскок после попадания вверх: вместо родного горизонтального кувырка кадры «удара о потолок» Silk Soar
-            if (Plugin.BouncePose.Value && UpThrow.Bouncing)
+            // отскок после попадания вверх: вместо родного кувырка (DownSpikeBounce / Recoil Twirl) кадры Silk Soar
+            if (Plugin.BouncePose.Value && UpThrow.Bouncing &&
+                (name == "DownSpikeBounce 1" || name == "DownSpikeBounce 2" || name == "Recoil Twirl"))
             {
-                int bi = Mathf.Clamp((int)((Time.time - UpThrow.BounceStart) * 12f), 0, 6);
-                var bd = FrameOf(hero, "Super Jump Hit Roof", bi);
+                if (_bounceSince < UpThrow.BounceStart) _bounceSince = Time.time; // новый отскок: отсчёт заново
+                float bt = Time.time - _bounceSince;
+                var bd = bt < 0.58f ? FrameOf(hero, "Super Jump Hit Roof", Mathf.Clamp((int)(bt * 12f), 0, 6))
+                                    : FrameOf(hero, "Super Jump Fall", 0);
                 if (bd != null) { antic = true; return bd; }
             }
+            else _bounceSince = -1f;
 
             // свои родные позы Silk Soar (Super Jump), без поворота: они уже нарисованы «вверх»
             if (Plugin.SoarPoses.Value && (name == "Harpoon Antic" || name == "Harpoon Throw" || name == "Harpoon Dash" ||

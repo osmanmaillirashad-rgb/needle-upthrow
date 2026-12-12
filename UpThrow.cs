@@ -30,9 +30,11 @@ namespace NeedleUpthrow
         internal static bool WantsUpPose => Active || Whiff || Intent || Bouncing;
 
         // отскок после попадания вверх (родная анимация там горизонтальная, кувырок): окно, в котором рисуем свою позу
-        internal const float BounceTime = 0.58f; // Super Jump Hit Roof: 7 кадров по 12 fps
+        // Родной отскок играет клип DownSpikeBounce 1/2 или Recoil Twirl (по логу), начинается через ~0.1 с после
+        // «Enemy Bounce» и длится 0.2-0.9 с. Окно разрешает подмену только сразу после нашего попадания вверх.
+        internal const float BounceWindow = 1.2f;
         internal static float BounceStart = -10f;
-        internal static bool Bouncing => Time.time - BounceStart < BounceTime;
+        internal static bool Bouncing => Time.time - BounceStart < BounceWindow;
         /// <summary>Холостой бросок вверх: врага нет, игла летит вверх и возвращается, Hornet остаётся на месте.</summary>
         internal static bool Whiff;
         private static float _needleY, _whiffY, _blockDist;
@@ -226,7 +228,7 @@ namespace NeedleUpthrow
                     _pendingPull = false;
                     _hold = false;
                     Intent = false;
-                    if (state != "Idle") BounceStart = -10f;
+                    if (state == "Antic") BounceStart = -10f;
                     ResetGeometry(hero);
                     if (state == "Antic") Intent = GuessUp(hero);
                     break;
