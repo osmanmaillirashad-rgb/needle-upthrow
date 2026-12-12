@@ -27,7 +27,7 @@ namespace NeedleUpthrow
         internal static bool Active;
         /// <summary>С начала броска (замах) известно, что бросок будет вверх: над головой есть враг и зажата «вверх».</summary>
         internal static bool Intent;
-        internal static bool WantsUpPose => Active || Intent;
+        internal static bool WantsUpPose => Active || Whiff || Intent;
         /// <summary>Холостой бросок вверх: врага нет, игла летит вверх и возвращается, Hornet остаётся на месте.</summary>
         internal static bool Whiff;
         private static float _needleY, _whiffY, _blockDist;
@@ -90,9 +90,9 @@ namespace NeedleUpthrow
 
                 if (!FindEnemyAbove(hero, out GameObject enemy, out float needleY, out string why))
                 {
-                    Intent = false;
                     if (!Plugin.UpWhiff.Value)
                     {
+                        Intent = false;
                         Plugin.Log.LogInfo("[Upthrow] no target above (" + why + "): normal throw");
                         return true;
                     }
@@ -134,8 +134,9 @@ namespace NeedleUpthrow
         {
             try
             {
+                // замах вверх рисуем при любом броске с зажатой «вверх»: врага может и не быть (холостой бросок)
                 return Plugin.UpEnabled.Value && HarpoonProbe.UpHeld() &&
-                       FindEnemyAbove(hero, out _, out _, out _);
+                       (Plugin.UpWhiff.Value || FindEnemyAbove(hero, out _, out _, out _));
             }
             catch (Exception e)
             {

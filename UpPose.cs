@@ -40,9 +40,10 @@ namespace NeedleUpthrow
             var hero = Plugin.Hero;
             try
             {
-                object def = hero != null && Plugin.UpPoses.Value && UpThrow.WantsUpPose ? CurrentDef(hero) : null;
+                bool antic = false;
+                object def = hero != null && Plugin.UpPoses.Value && UpThrow.WantsUpPose ? CurrentDef(hero, out antic) : null;
                 if (def == null) { Hide(); return; }
-                Show(hero, def);
+                Show(hero, def, antic);
             }
             catch (Exception e)
             {
@@ -54,8 +55,9 @@ namespace NeedleUpthrow
         // ---------- какой кадр рисуем ----------
 
         /// <summary>Определение родного спрайта текущего кадра, если анимация из тех, что поворачиваем.</summary>
-        private static object CurrentDef(HeroController hero)
+        private static object CurrentDef(HeroController hero, out bool antic)
         {
+            antic = false;
             if (_animType == null) _animType = Recon.FindType("tk2dSpriteAnimator");
             if (_animType == null) return null;
             if (_animator == null || _animatorFor != hero)
@@ -73,10 +75,22 @@ namespace NeedleUpthrow
             if (_animator == null || _curClip == null || _curFrame == null) return null;
             var clip = _curClip.GetValue(_animator, null);
             string name = Recon.Get(clip, "name") as string;
-            // замах (Harpoon Antic) оставляем родным: там Hornet стоит и держит иглу
-            if (name != "Harpoon Throw" && name != "Harpoon Dash" && name != "Harpoon Catch") return null;
-
             int frame = (int)_curFrame.GetValue(_animator, null);
+
+            // замах: поза «смотрит вверх, игла поднята» из родной анимации «Ring Look Up», без поворота
+            if (name == "Harpoon Antic")
+            {
+                if (!UpThrow.Intent || !Plugin.UpAnticPose.Value) return null;
+                var ring = RingLookUp(hero);
+                if (ring == null || ring.Length == 0) return null;
+                antic = true;
+                return ring.GetValue(frame <= 0 ? 0 : Math.Min(1, ring.Length - 1));
+            }
+            // бросок поворачиваем и при попадании, и при холостом броске; рывок и ловлю только при попадании
+            if (name == "Harpoon Throw") { if (!UpThrow.Active && !UpThrow.Whiff) return null; }
+            else if (name == "Harpoon Dash" || name == "Harpoon Catch") { if (!UpThrow.Active) return null; }
+            else return null;
+
             var frames = Recon.Get(clip, "frames") as Array;
             if (frames == null || frame < 0 || frame >= frames.Length) return null;
             var fr = frames.GetValue(frame);
@@ -87,11 +101,50 @@ namespace NeedleUpthrow
             return defs.GetValue(id);
         }
 
+        private static Array _ringDefs;
+        private static HeroController _ringFor;
+
+        /// <summary>Спрайты кадров клипа «Ring Look Up» (Hornet смотрит вверх, игла поднята).</summary>
+        private static Array RingLookUp(HeroController hero)
+        {
+            if (_ringDefs != null && _ringFor == hero) return _ringDefs;
+            _ringFor = hero;
+            _ringDefs = null;
+            foreach (var anim in hero.GetComponentsInChildren(_animType, true))
+            {
+                var lib = Recon.Get(anim, "Library");
+                var clips = lib != null ? Recon.Get(lib, "clips") as Array : null;
+                if (clips == null) continue;
+                foreach (var clip in clips)
+                {
+                    if (!(Recon.Get(clip, "name") is string cn) || cn != "Ring Look Up") continue;
+                    var fr = Recon.Get(clip, "frames") as Array;
+                    if (fr == null || fr.Length == 0) continue;
+                    var list = new System.Collections.Generic.List<object>();
+                    foreach (var f in fr)
+                    {
+                        var defs = Recon.Get(Recon.Get(f, "spriteCollection"), "spriteDefinitions") as Array;
+                        int id = Recon.Get(f, "spriteId") is int n ? n : -1;
+                        if (defs != null && id >= 0 && id < defs.Length) list.Add(defs.GetValue(id));
+                    }
+                    var arr = Array.CreateInstance(typeof(object), list.Count);
+                    for (int i = 0; i < list.Count; i++) arr.SetValue(list[i], i);
+                    _ringDefs = arr;
+                    return _ringDefs;
+                }
+            }
+            if (!_warned) { _warned = true; Plugin.Log.LogWarning("UpPose: clip 'Ring Look Up' not found, antic stays native"); }
+            return null;
+        }
+
         // ---------- меш из кадра ----------
 
-        private static Cached Build(object def)
+        private static readonly Dictionary<object, Cached> AnticMeshes = new Dictionary<object, Cached>();
+
+        private static Cached Build(object def, bool antic)
         {
-            if (Meshes.TryGetValue(def, out var c)) return c;
+            var cache = antic ? AnticMeshes : Meshes;
+            if (cache.TryGetValue(def, out var c)) return c;
             var pos = Recon.Get(def, "positions") as Vector3[];
             var uv = Recon.Get(def, "uvs") as Vector2[];
             var idx = Recon.Get(def, "indices") as int[];
@@ -99,22 +152,28 @@ namespace NeedleUpthrow
             if (pos == null || uv == null || idx == null || mat == null)
                 throw new InvalidOperationException("sprite definition has no positions/uvs/indices/material");
 
-            float angle = Plugin.UpAngle.Value * Mathf.Deg2Rad; // по часовой стрелке: «влево» -> «вверх»
+            float angle = antic ? 0f : Plugin.UpAngle.Value * Mathf.Deg2Rad; // по часовой стрелке: «влево» -> «вверх»
             float cos = Mathf.Cos(angle), sin = Mathf.Sin(angle);
-            float ox = Plugin.UpOffsetX.Value, oy = Plugin.UpOffsetY.Value;
+            float ox = antic ? 0f : Plugin.UpOffsetX.Value, oy = antic ? Plugin.UpAnticOffsetY.Value : Plugin.UpOffsetY.Value;
+            float mirror = antic && Plugin.UpAnticMirror.Value ? -1f : 1f;
             var v = new Vector3[pos.Length];
             for (int i = 0; i < pos.Length; i++)
             {
                 // поворот на -angle (по часовой): (x, y) -> (x cos + y sin, -x sin + y cos)
-                v[i] = new Vector3(pos[i].x * cos + pos[i].y * sin + ox,
+                v[i] = new Vector3(mirror * (pos[i].x * cos + pos[i].y * sin) + ox,
                                    -pos[i].x * sin + pos[i].y * cos + oy, pos[i].z);
             }
             var mesh = new Mesh { hideFlags = HideFlags.HideAndDontSave };
             mesh.vertices = v;
             mesh.uv = uv;
+            if (mirror < 0f)
+            {
+                idx = (int[])idx.Clone();
+                for (int i = 0; i + 2 < idx.Length; i += 3) { int t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
+            }
             mesh.triangles = idx;
             c = new Cached { Mesh = mesh, Mat = mat };
-            Meshes[def] = c;
+            cache[def] = c;
             return c;
         }
 
@@ -134,10 +193,10 @@ namespace NeedleUpthrow
             if (_mpb == null) _mpb = new MaterialPropertyBlock();
         }
 
-        private static void Show(HeroController hero, object def)
+        private static void Show(HeroController hero, object def, bool antic)
         {
             EnsureObject(hero);
-            var c = Build(def);
+            var c = Build(def, antic);
             _mf.sharedMesh = c.Mesh;
             _mr.sharedMaterial = c.Mat;
             if (_heroR != null)

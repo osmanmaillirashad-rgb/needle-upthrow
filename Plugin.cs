@@ -33,7 +33,8 @@ namespace NeedleUpthrow
         internal static ConfigEntry<float> FramesScale;
         internal static ConfigEntry<float> UpRange;
         internal static ConfigEntry<float> UpWidth;
-        internal static ConfigEntry<bool> UpWhiff;
+        internal static ConfigEntry<bool> UpWhiff, UpAnticPose, UpAnticMirror;
+        internal static ConfigEntry<float> UpAnticOffsetY;
 
         private bool _reconDone;
         private float _heroSeenAt = -1f;
@@ -79,6 +80,12 @@ namespace NeedleUpthrow
             UpWidth = Config.Bind("Upthrow", "Width", 2.6f,
                 "Ширина полосы над головой, в которой ищется враг. Шире, потому что летающие враги дёргаются. " +
                 "Зона урона рывка вверх растягивается на ту же ширину.");
+            UpAnticPose = Config.Bind("Upthrow", "AnticPose", true,
+                "Замах броска вверх рисуется позой «смотрит вверх, игла поднята» из родной анимации Ring Look Up.");
+            UpAnticOffsetY = Config.Bind("Upthrow", "AnticOffsetY", 1.3f,
+                "Сдвиг позы замаха по Y: поза висит на кольце, поэтому её надо поднять на землю.");
+            UpAnticMirror = Config.Bind("Upthrow", "AnticMirror", false,
+                "Отразить позу замаха, если она смотрит не в ту сторону, что бросок.");
             UpWhiff = Config.Bind("Upthrow", "Whiff", true,
                 "Бросок вверх без врага над головой: игла летит вверх и возвращается, Hornet на месте не подтягивается. " +
                 "Выключено: без врага бросок обычный, горизонтальный.");
@@ -137,7 +144,7 @@ namespace NeedleUpthrow
     {
         public const string Guid = "silksong.needleupthrow";
         public const string Name = "Needle Upthrow";
-        public const string Version = "0.6.2";
+        public const string Version = "0.7.0";
     }
 
     /// <summary>Запоминает героя: HeroController.Update вызывается каждый кадр, пока герой в игре.</summary>
