@@ -42,6 +42,7 @@ namespace NeedleUpthrow
         /// <summary>Холостой бросок вверх: врага нет, игла летит вверх и возвращается, Hornet остаётся на месте.</summary>
         internal static bool Whiff;
         private static float _needleY, _whiffY, _blockDist;
+        private static float _ceilY = float.NaN; // низ потолка/платформы над героем при холостом броске
         private static bool _pendingPull;
         // после холостого броска, пока игла возвращается (Pull Back → Catch Back), герой стоит на месте
         private static bool _hold;
@@ -114,6 +115,7 @@ namespace NeedleUpthrow
                     if (_blockDist >= 0f) top = Mathf.Min(top, hero.transform.position.y + 0.5f + _blockDist - 0.5f);
                     _whiffY = Mathf.Max(top, hero.transform.position.y + 1.3f);
                     Whiff = true;
+                    _ceilY = _blockDist >= 0f ? hero.transform.position.y + 0.5f + _blockDist : float.NaN;
                     SetValue(Field(__instance, "StoreHitPoint"), new Vector2(hero.transform.position.x, _whiffY));
                     Plugin.Log.LogInfo($"[Upthrow] whiff ({why}): needle y={_whiffY:F2}, no pull");
                     _finish.Invoke(__instance, null);
@@ -397,8 +399,26 @@ namespace NeedleUpthrow
             }
         }
 
+        /// <summary>
+        /// Спрайт иглы почти 4 единицы длиной и стоит на точке «посередине», поэтому у платформы он заходил внутрь и
+        /// торчал с другой стороны. Каждый кадр, пока игла стоит, опускаем её так, чтобы верх спрайта не выше низа потолка.
+        /// </summary>
+        private static void ClampNeedle(HeroController hero)
+        {
+            if (!Whiff || _hold || float.IsNaN(_ceilY)) return;
+            var n = Needle(hero);
+            if (n == null || !n.gameObject.activeInHierarchy) return;
+            var r = n.GetComponent<Renderer>();
+            if (r == null || !r.enabled) return;
+            float over = r.bounds.max.y - (_ceilY - Plugin.UpNeedleGap.Value);
+            if (over <= 0f) return;
+            var p = n.position;
+            n.position = new Vector3(p.x, p.y - over, p.z);
+        }
+
         internal static void Tick()
         {
+            if (Plugin.Hero != null) ClampNeedle(Plugin.Hero);
             if (_hold && Whiff && Plugin.Hero != null) StopHero(Plugin.Hero);
             if (!_pendingPull) return;
             _pendingPull = false;
