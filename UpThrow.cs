@@ -265,7 +265,7 @@ namespace NeedleUpthrow
             return hero.transform.Find(path);
         }
 
-        private static Transform Needle(HeroController hero)
+        internal static Transform Needle(HeroController hero)
         {
             // игла то в мире (во время броска), то ребёнок героя (после ловли): ищем и там и там
             foreach (var t in hero.GetComponentsInChildren<Transform>(true))

@@ -63,6 +63,29 @@ namespace NeedleUpthrow
             Plugin.Log.LogInfo($"[Trace] +{Time.unscaledTime - _start:F2}s fsm '{name}' state '{state}'");
         }
 
+        private static string _lastNeedle;
+
+        /// <summary>Игла и нить: положение, поворот, масштаб и мировые границы (чтобы сверить с платформой).</summary>
+        private static void TraceNeedle(HeroController hero)
+        {
+            var n = UpThrow.Needle(hero);
+            if (n == null || !n.gameObject.activeInHierarchy) return;
+            var th = n.Find("Thread");
+            string ns = Bounds(n), ts = th != null && th.gameObject.activeInHierarchy ? Bounds(th) : "off";
+            string line = $"needle pos=({n.position.x:F2},{n.position.y:F2}) rotZ={n.eulerAngles.z:F0} scaleX={n.localScale.x:F1} bounds[{ns}] thread[{ts}]";
+            if (line == _lastNeedle) return;
+            _lastNeedle = line;
+            Plugin.Log.LogInfo($"[Trace] +{Time.unscaledTime - _start:F2}s {line}");
+        }
+
+        private static string Bounds(Transform t)
+        {
+            var r = t.GetComponent<Renderer>();
+            if (r == null || !r.enabled) return "no renderer";
+            var b = r.bounds;
+            return $"x {b.min.x:F2}..{b.max.x:F2} y {b.min.y:F2}..{b.max.y:F2}";
+        }
+
         private static PropertyInfo _vel;
         private static Type _rbType;
 
@@ -78,6 +101,7 @@ namespace NeedleUpthrow
                 var v = rb != null && _vel != null ? (Vector2)_vel.GetValue(rb, null) : Vector2.zero;
                 var p = hero.transform.position;
                 _frames++;
+                TraceNeedle(hero);
                 var cn = UpPose.ClipName(hero);
                 if (cn != _lastClip) { _lastClip = cn; Plugin.Log.LogInfo($"[Trace] +{Time.unscaledTime - _start:F2}s clip '{cn}'"); }
                 Plugin.Log.LogInfo($"[Trace] +{Time.unscaledTime - _start:F2}s pos=({p.x:F2},{p.y:F2}) vel=({v.x:F1},{v.y:F1}) " +
