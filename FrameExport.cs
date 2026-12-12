@@ -32,7 +32,7 @@ namespace NeedleUpthrow
 
         internal static void Run(HeroController hero)
         {
-            string dir = Path.Combine(Paths.BepInExRootPath, "needle-upthrow-frames-2");
+            string dir = Path.Combine(Paths.BepInExRootPath, "needle-upthrow-frames-3");
             string manifestPath = Path.Combine(dir, "manifest.txt");
             if (File.Exists(manifestPath) && !Plugin.FramesForce.Value)
             {
@@ -48,6 +48,7 @@ namespace NeedleUpthrow
             var wanted = Plugin.FramesClips.Value.Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
             string libFilter = Plugin.FramesLibrary.Value.Trim();
             var log = new StringBuilder();
+            var allClips = new StringBuilder();
             var frames = new List<Frame>();
             var seenLibs = new HashSet<object>();
 
@@ -59,9 +60,11 @@ namespace NeedleUpthrow
                 if (libFilter.Length > 0 && !string.Equals(libName, libFilter, StringComparison.OrdinalIgnoreCase)) continue;
                 var clips = Recon.Get(lib, "clips") as Array;
                 if (clips == null) continue;
+                var names = new List<string>();
                 foreach (var clip in clips)
                 {
                     string cname = Recon.Get(clip, "name") as string;
+                    if (cname != null) names.Add(cname);
                     if (cname == null || !wanted.Contains(cname)) continue;
                     var fr = Recon.Get(clip, "frames") as Array;
                     if (fr == null) continue;
@@ -72,6 +75,7 @@ namespace NeedleUpthrow
                     }
                     log.AppendLine($"clip \"{cname}\" ({libName}): fps={Recon.Get(clip, "fps")}, frames={fr.Length}, wrap={Recon.Get(clip, "wrapMode")}");
                 }
+                allClips.AppendLine($"library \"{libName}\" ({names.Count} clips): " + string.Join(", ", names.ToArray()));
             }
             if (frames.Count == 0)
             {
@@ -97,6 +101,9 @@ namespace NeedleUpthrow
             sbm.AppendLine("frames face LEFT (that is how the game draws them; facing right is the same image mirrored)");
             sbm.AppendLine();
             sbm.Append(log.ToString());
+            sbm.AppendLine();
+            sbm.AppendLine("# все клипы в библиотеках героя:");
+            sbm.Append(allClips.ToString());
             sbm.AppendLine();
 
             foreach (var f in frames)

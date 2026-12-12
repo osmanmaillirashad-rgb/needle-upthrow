@@ -88,10 +88,10 @@ namespace NeedleUpthrow
                 "Это графика игры, она только для вдохновения и в репозиторий и в архив мода не попадает.");
             FramesForce = Config.Bind("Frames", "Force", false,
                 "Выгрузить заново, даже если папка уже есть (старые PNG удаляются).");
-            FramesClips = Config.Bind("Frames", "Clips",
+            FramesClips = Config.Bind("Frames", "ClipsToExport",
                 "Ring Harpoon Connect,Ring Look Up,Ring Look Down,Weak Idle Look Up,NeedleThrow AnticA,NeedleThrow AnticG,NeedleThrow Throwing,NeedleThrow Out,NeedleThrow Catch,NeedleThrow Return,NeedleThrow Burst,NeedleThrow Thunk,Needle Fall,Needle Land,Harpoon Catch Back",
                 "Какие анимации выгружать (названия клипов через запятую).");
-            FramesLibrary = Config.Bind("Frames", "Library", "",
+            FramesLibrary = Config.Bind("Frames", "LibraryFilter", "",
                 "Из какой библиотеки анимаций брать клипы (пусто: из всех).");
             FramesScale = Config.Bind("Frames", "Scale", 1f,
                 "Во сколько раз увеличить кадры при выгрузке (1 = родной размер игры).");
@@ -137,7 +137,7 @@ namespace NeedleUpthrow
     {
         public const string Guid = "silksong.needleupthrow";
         public const string Name = "Needle Upthrow";
-        public const string Version = "0.6.1";
+        public const string Version = "0.6.2";
     }
 
     /// <summary>Запоминает героя: HeroController.Update вызывается каждый кадр, пока герой в игре.</summary>
