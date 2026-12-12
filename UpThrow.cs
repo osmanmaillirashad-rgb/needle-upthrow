@@ -27,7 +27,12 @@ namespace NeedleUpthrow
         internal static bool Active;
         /// <summary>С начала броска (замах) известно, что бросок будет вверх: над головой есть враг и зажата «вверх».</summary>
         internal static bool Intent;
-        internal static bool WantsUpPose => Active || Whiff || Intent;
+        internal static bool WantsUpPose => Active || Whiff || Intent || Bouncing;
+
+        // отскок после попадания вверх (родная анимация там горизонтальная, кувырок): окно, в котором рисуем свою позу
+        internal const float BounceTime = 0.58f; // Super Jump Hit Roof: 7 кадров по 12 fps
+        internal static float BounceStart = -10f;
+        internal static bool Bouncing => Time.time - BounceStart < BounceTime;
         /// <summary>Холостой бросок вверх: врага нет, игла летит вверх и возвращается, Hornet остаётся на месте.</summary>
         internal static bool Whiff;
         private static float _needleY, _whiffY, _blockDist;
@@ -221,6 +226,7 @@ namespace NeedleUpthrow
                     _pendingPull = false;
                     _hold = false;
                     Intent = false;
+                    if (state != "Idle") BounceStart = -10f;
                     ResetGeometry(hero);
                     if (state == "Antic") Intent = GuessUp(hero);
                     break;
@@ -230,6 +236,9 @@ namespace NeedleUpthrow
                     break;
                 case "Dash":
                     if (Whiff) HaltDash(hero);
+                    break;
+                case "Enemy Bounce":
+                    if (Active) BounceStart = Time.time;
                     break;
                 case "Anim To Idle":
                 case "Harpoon Dash End":

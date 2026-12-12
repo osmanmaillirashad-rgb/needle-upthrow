@@ -34,7 +34,7 @@ namespace NeedleUpthrow
         internal static ConfigEntry<float> FramesScale;
         internal static ConfigEntry<float> UpRange;
         internal static ConfigEntry<float> UpWidth;
-        internal static ConfigEntry<bool> UpWhiff, SoarPoses, SoarMirror;
+        internal static ConfigEntry<bool> UpWhiff, SoarPoses, SoarMirror, BouncePose;
         internal static ConfigEntry<float> SoarOffsetY;
 
         private bool _reconDone;
@@ -87,6 +87,8 @@ namespace NeedleUpthrow
                 "Позы броска вверх берутся из родной анимации Silk Soar (Super Jump): замах, бросок, полёт, ловля. " +
                 "Выключено: родные горизонтальные позы, повёрнутые на 90°.");
             SoarOffsetY = Config.Bind("Upthrow", "SoarOffsetY", 0f, "Сдвиг поз Silk Soar по Y.");
+            BouncePose = Config.Bind("Upthrow", "BouncePose", true,
+                "После попадания вверх вместо родного горизонтального кувырка показывать позу Silk Soar «удар о потолок».");
             SoarMirror = Config.Bind("Upthrow", "SoarMirror", false, "Отразить позы Silk Soar, если они смотрят не туда.");
             UpWhiff = Config.Bind("Upthrow", "Whiff", true,
                 "Бросок вверх без врага над головой: игла летит вверх и возвращается, Hornet на месте не подтягивается. " +
@@ -147,7 +149,7 @@ namespace NeedleUpthrow
     {
         public const string Guid = "silksong.needleupthrow";
         public const string Name = "Needle Upthrow";
-        public const string Version = "0.8.2";
+        public const string Version = "0.8.3";
     }
 
     /// <summary>Запоминает героя: HeroController.Update вызывается каждый кадр, пока герой в игре.</summary>

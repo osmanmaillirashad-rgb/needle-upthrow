@@ -17,6 +17,7 @@ namespace NeedleUpthrow
         private static float _until = -1f;
         private static float _start;
         private static int _frames;
+        private static string _lastClip;
         private static readonly Dictionary<object, string> _fsmNames = new Dictionary<object, string>();
         private static HeroController _mapHero;
 
@@ -77,6 +78,8 @@ namespace NeedleUpthrow
                 var v = rb != null && _vel != null ? (Vector2)_vel.GetValue(rb, null) : Vector2.zero;
                 var p = hero.transform.position;
                 _frames++;
+                var cn = UpPose.ClipName(hero);
+                if (cn != _lastClip) { _lastClip = cn; Plugin.Log.LogInfo($"[Trace] +{Time.unscaledTime - _start:F2}s clip '{cn}'"); }
                 Plugin.Log.LogInfo($"[Trace] +{Time.unscaledTime - _start:F2}s pos=({p.x:F2},{p.y:F2}) vel=({v.x:F1},{v.y:F1}) " +
                                    $"scaleX={hero.transform.localScale.x:F0} whiff={UpThrow.Whiff} active={UpThrow.Active}");
             }

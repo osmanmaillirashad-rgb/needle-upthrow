@@ -77,6 +77,14 @@ namespace NeedleUpthrow
             string name = Recon.Get(clip, "name") as string;
             int frame = (int)_curFrame.GetValue(_animator, null);
 
+            // отскок после попадания вверх: вместо родного горизонтального кувырка кадры «удара о потолок» Silk Soar
+            if (Plugin.BouncePose.Value && UpThrow.Bouncing)
+            {
+                int bi = Mathf.Clamp((int)((Time.time - UpThrow.BounceStart) * 12f), 0, 6);
+                var bd = FrameOf(hero, "Super Jump Hit Roof", bi);
+                if (bd != null) { antic = true; return bd; }
+            }
+
             // свои родные позы Silk Soar (Super Jump), без поворота: они уже нарисованы «вверх»
             if (Plugin.SoarPoses.Value && (name == "Harpoon Antic" || name == "Harpoon Throw" || name == "Harpoon Dash" ||
                                            name == "Harpoon Catch" || name == "Harpoon Catch Back"))
@@ -150,6 +158,17 @@ namespace NeedleUpthrow
         /// Бросок: Super Jump Throw 1-3. Полёт к врагу: Super Jump Loop (голова вверх). Ловля: Catch Cancel 0-1.
         /// Холостой бросок, игла возвращается: Catch Cancel 2-3.
         /// </summary>
+        /// <summary>Имя текущего клипа героя (для диагностики).</summary>
+        internal static string ClipName(HeroController hero)
+        {
+            try
+            {
+                if (_animator == null || _animatorFor != hero || _curClip == null) return null;
+                return Recon.Get(_curClip.GetValue(_animator, null), "name") as string;
+            }
+            catch { return null; }
+        }
+
         private static object SoarDef(HeroController hero, string name, int frame)
         {
             switch (name)
