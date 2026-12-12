@@ -197,7 +197,7 @@ namespace NeedleUpthrow
         {
             try
             {
-                if (!Active || Plugin.Hero == null) return;
+                if ((!Active && !Whiff) || Plugin.Hero == null) return;
                 if (!HarpoonProbe.IsHarpoonFsm(_actFsm.GetValue(__instance, null))) return;
                 var target = Get(Field(__instance, "target"), "Value") as GameObject;
                 if (target == null) return;
