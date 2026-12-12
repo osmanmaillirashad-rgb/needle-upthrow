@@ -184,6 +184,7 @@ namespace NeedleUpthrow
                 case "Harpoon Throw":
                     return UpThrow.Active || UpThrow.Whiff ? FrameOf(hero, "Super Jump Throw", 1 + Mathf.Clamp(frame, 0, 2)) : null;
                 case "Harpoon Dash":
+                    if (UpThrow.Whiff) return FrameOf(hero, "Super Jump Throw", 4); // холостой: короткая пауза в позе после броска
                     return UpThrow.Active ? FrameOf(hero, "Super Jump Loop", (int)(Time.time * 18f) % 3) : null;
                 case "Harpoon Catch":
                     return UpThrow.Active ? FrameOf(hero, "Super Jump Catch Cancel", frame >= 1 ? 1 : 0) : null;

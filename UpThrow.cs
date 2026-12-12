@@ -234,7 +234,7 @@ namespace NeedleUpthrow
                     break;
                 case "Air Needle L":
                 case "Air Needle R":
-                    if (Whiff) PlaceNeedle(hero, _whiffY);
+                    if (Whiff) { PlaceNeedle(hero, _whiffY); RotateEffects(hero); }
                     break;
                 case "Dash":
                     if (Whiff) HaltDash(hero);
@@ -290,6 +290,7 @@ namespace NeedleUpthrow
         private static void PlaceUpward(HeroController hero)
         {
             PlaceNeedle(hero, _needleY);
+            RotateEffects(hero);
 
             // дети героя зеркалятся вместе с ним, поэтому один и тот же локальный поворот -90° даёт «вверх» в обе стороны
             foreach (var path in new[] { "Attacks/Harpoon Dash Damager", "Attacks/Harpoon Breaker", "Attacks/Harpoon Breaker Extend" })
@@ -306,8 +307,25 @@ namespace NeedleUpthrow
             }
         }
 
+        private static readonly string[] EffectPaths = { "Effects/Hornet_harpoon_throw_effect", "Effects/Hornet_harpoon_dash" };
+
+        /// <summary>Родные эффекты броска (взмах) и рывка (полоса) нарисованы вбок: поворачиваем вверх тем же локальным -90°.</summary>
+        private static void RotateEffects(HeroController hero)
+        {
+            foreach (var path in EffectPaths)
+            {
+                var t = Child(hero, path);
+                if (t != null) t.localRotation = Quaternion.Euler(0f, 0f, -90f);
+            }
+        }
+
         private static void ResetGeometry(HeroController hero)
         {
+            foreach (var path in EffectPaths)
+            {
+                var t = Child(hero, path);
+                if (t != null) t.localRotation = Quaternion.identity;
+            }
             foreach (var path in new[] { "Attacks/Harpoon Dash Damager", "Attacks/Harpoon Breaker", "Attacks/Harpoon Breaker Extend" })
             {
                 var t = Child(hero, path);
@@ -361,6 +379,9 @@ namespace NeedleUpthrow
                 StopHero(hero);
                 _pendingPull = true;
                 _hold = true;
+                // рывка при холостом броске нет: полосу рывка прячем
+                var fx = Child(hero, "Effects/Hornet_harpoon_dash");
+                if (fx != null) fx.gameObject.SetActive(false);
             }
             catch (Exception e)
             {
