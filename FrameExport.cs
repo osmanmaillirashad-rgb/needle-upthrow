@@ -32,7 +32,7 @@ namespace NeedleUpthrow
 
         internal static void Run(HeroController hero)
         {
-            string dir = Path.Combine(Paths.BepInExRootPath, "needle-upthrow-frames-3");
+            string dir = Path.Combine(Paths.BepInExRootPath, "needle-upthrow-frames-4");
             string manifestPath = Path.Combine(dir, "manifest.txt");
             if (File.Exists(manifestPath) && !Plugin.FramesForce.Value)
             {
