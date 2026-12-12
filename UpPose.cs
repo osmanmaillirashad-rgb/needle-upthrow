@@ -77,16 +77,14 @@ namespace NeedleUpthrow
             string name = Recon.Get(clip, "name") as string;
             int frame = (int)_curFrame.GetValue(_animator, null);
 
-            // замах: поза «смотрит вверх, игла поднята» из родной анимации «Ring Look Up», без поворота
-            if (name == "Harpoon Antic")
+            // свои родные позы Silk Soar (Super Jump), без поворота: они уже нарисованы «вверх»
+            if (Plugin.SoarPoses.Value && (name == "Harpoon Antic" || name == "Harpoon Throw" || name == "Harpoon Dash" ||
+                                           name == "Harpoon Catch" || name == "Harpoon Catch Back"))
             {
-                if (!UpThrow.Intent || !Plugin.UpAnticPose.Value) return null;
-                var ring = RingLookUp(hero);
-                if (ring == null || ring.Length == 0) return null;
-                antic = true;
-                return ring.GetValue(frame <= 0 ? 0 : Math.Min(1, ring.Length - 1));
+                var d = SoarDef(hero, name, frame);
+                if (d != null) { antic = true; return d; }
             }
-            // бросок поворачиваем и при попадании, и при холостом броске; рывок и ловлю только при попадании
+            // запасной вариант (если клипов Silk Soar нет): родные кадры, повёрнутые на 90°
             if (name == "Harpoon Throw") { if (!UpThrow.Active && !UpThrow.Whiff) return null; }
             else if (name == "Harpoon Dash" || name == "Harpoon Catch") { if (!UpThrow.Active) return null; }
             else return null;
@@ -101,15 +99,15 @@ namespace NeedleUpthrow
             return defs.GetValue(id);
         }
 
-        private static Array _ringDefs;
-        private static HeroController _ringFor;
+        private static readonly Dictionary<string, Array> ClipDefs = new Dictionary<string, Array>();
+        private static HeroController _clipsFor;
 
-        /// <summary>Спрайты кадров клипа «Ring Look Up» (Hornet смотрит вверх, игла поднята).</summary>
-        private static Array RingLookUp(HeroController hero)
+        /// <summary>Спрайты кадров клипа с таким именем (из любой библиотеки героя; null, если клипа нет).</summary>
+        private static Array ClipFrames(HeroController hero, string clipName)
         {
-            if (_ringDefs != null && _ringFor == hero) return _ringDefs;
-            _ringFor = hero;
-            _ringDefs = null;
+            if (_clipsFor != hero) { ClipDefs.Clear(); _clipsFor = hero; }
+            if (ClipDefs.TryGetValue(clipName, out var cached)) return cached;
+            Array result = null;
             foreach (var anim in hero.GetComponentsInChildren(_animType, true))
             {
                 var lib = Recon.Get(anim, "Library");
@@ -117,10 +115,10 @@ namespace NeedleUpthrow
                 if (clips == null) continue;
                 foreach (var clip in clips)
                 {
-                    if (!(Recon.Get(clip, "name") is string cn) || cn != "Ring Look Up") continue;
+                    if (!(Recon.Get(clip, "name") is string cn) || cn != clipName) continue;
                     var fr = Recon.Get(clip, "frames") as Array;
                     if (fr == null || fr.Length == 0) continue;
-                    var list = new System.Collections.Generic.List<object>();
+                    var list = new List<object>();
                     foreach (var f in fr)
                     {
                         var defs = Recon.Get(Recon.Get(f, "spriteCollection"), "spriteDefinitions") as Array;
@@ -129,11 +127,44 @@ namespace NeedleUpthrow
                     }
                     var arr = Array.CreateInstance(typeof(object), list.Count);
                     for (int i = 0; i < list.Count; i++) arr.SetValue(list[i], i);
-                    _ringDefs = arr;
-                    return _ringDefs;
+                    result = arr;
+                    break;
                 }
+                if (result != null) break;
             }
-            if (!_warned) { _warned = true; Plugin.Log.LogWarning("UpPose: clip 'Ring Look Up' not found, antic stays native"); }
+            if (result == null && !_warned) { _warned = true; Plugin.Log.LogWarning("UpPose: clip '" + clipName + "' not found, falling back"); }
+            ClipDefs[clipName] = result;
+            return result;
+        }
+
+        private static object FrameOf(HeroController hero, string clip, int index)
+        {
+            var a = ClipFrames(hero, clip);
+            if (a == null || a.Length == 0) return null;
+            return a.GetValue(Mathf.Clamp(index, 0, a.Length - 1));
+        }
+
+        /// <summary>
+        /// Позы из родной анимации Silk Soar («заряжаемый бросок иглы вверх»): какому кадру нашего броска какой кадр
+        /// Super Jump соответствует. Замах: Super Jump Antic 1-3 (игла поднимается вертикально, присела).
+        /// Бросок: Super Jump Throw 1-3. Полёт к врагу: Super Jump Loop (голова вверх). Ловля: Catch Cancel 0-1.
+        /// Холостой бросок, игла возвращается: Catch Cancel 2-3.
+        /// </summary>
+        private static object SoarDef(HeroController hero, string name, int frame)
+        {
+            switch (name)
+            {
+                case "Harpoon Antic":
+                    return UpThrow.Intent ? FrameOf(hero, "Super Jump Antic", 1 + Mathf.Clamp(frame, 0, 2)) : null;
+                case "Harpoon Throw":
+                    return UpThrow.Active || UpThrow.Whiff ? FrameOf(hero, "Super Jump Throw", 1 + Mathf.Clamp(frame, 0, 2)) : null;
+                case "Harpoon Dash":
+                    return UpThrow.Active ? FrameOf(hero, "Super Jump Loop", (int)(Time.time * 18f) % 3) : null;
+                case "Harpoon Catch":
+                    return UpThrow.Active ? FrameOf(hero, "Super Jump Catch Cancel", frame >= 1 ? 1 : 0) : null;
+                case "Harpoon Catch Back":
+                    return UpThrow.Whiff ? FrameOf(hero, "Super Jump Catch Cancel", frame >= 1 ? 3 : 2) : null;
+            }
             return null;
         }
 
@@ -154,8 +185,8 @@ namespace NeedleUpthrow
 
             float angle = antic ? 0f : Plugin.UpAngle.Value * Mathf.Deg2Rad; // по часовой стрелке: «влево» -> «вверх»
             float cos = Mathf.Cos(angle), sin = Mathf.Sin(angle);
-            float ox = antic ? 0f : Plugin.UpOffsetX.Value, oy = antic ? Plugin.UpAnticOffsetY.Value : Plugin.UpOffsetY.Value;
-            float mirror = antic && Plugin.UpAnticMirror.Value ? -1f : 1f;
+            float ox = antic ? 0f : Plugin.UpOffsetX.Value, oy = antic ? Plugin.SoarOffsetY.Value : Plugin.UpOffsetY.Value;
+            float mirror = antic && Plugin.SoarMirror.Value ? -1f : 1f;
             var v = new Vector3[pos.Length];
             for (int i = 0; i < pos.Length; i++)
             {
