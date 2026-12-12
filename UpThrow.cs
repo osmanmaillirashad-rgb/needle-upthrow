@@ -32,6 +32,8 @@ namespace NeedleUpthrow
         internal static bool Whiff;
         private static float _needleY, _whiffY, _blockDist;
         private static bool _pendingPull;
+        // после холостого броска, пока игла возвращается (Pull Back → Catch Back), герой стоит на месте
+        private static bool _hold;
         private static Vector3 _dmgScale;
         private static bool _scaled;
         private static MethodInfo _fsmEventStr, _setState;
@@ -217,6 +219,7 @@ namespace NeedleUpthrow
                     Active = false;
                     Whiff = false;
                     _pendingPull = false;
+                    _hold = false;
                     Intent = false;
                     ResetGeometry(hero);
                     if (state == "Antic") Intent = GuessUp(hero);
@@ -227,6 +230,10 @@ namespace NeedleUpthrow
                     break;
                 case "Dash":
                     if (Whiff) HaltDash(hero);
+                    break;
+                case "Anim To Idle":
+                case "Harpoon Dash End":
+                    _hold = false;
                     break;
                 case "Enemy Needle L":
                 case "Enemy Needle R":
@@ -307,13 +314,28 @@ namespace NeedleUpthrow
 
         // ---------- холостой бросок: без рывка к игле ----------
 
+        private static bool _rbWarned;
+        private static Type _rbType;
+        private static PropertyInfo _rbVel;
+
+        /// <summary>Свойство скорости Rigidbody2D. Тип лежит в пространстве имён UnityEngine, поэтому ищем по полному имени.</summary>
+        internal static PropertyInfo VelocityProp(out Type rbType)
+        {
+            if (_rbType == null)
+            {
+                _rbType = AccessTools.TypeByName("UnityEngine.Rigidbody2D");
+                _rbVel = _rbType != null ? (_rbType.GetProperty("linearVelocity") ?? _rbType.GetProperty("velocity")) : null;
+            }
+            rbType = _rbType;
+            return _rbVel;
+        }
+
         private static void StopHero(HeroController hero)
         {
-            var t = Recon.FindType("Rigidbody2D");
+            var p = VelocityProp(out var t);
             var rb = t != null ? hero.GetComponent(t) : null;
-            if (rb == null) return;
-            var p = t.GetProperty("linearVelocity") ?? t.GetProperty("velocity");
-            p?.SetValue(rb, Vector2.zero, null);
+            if (rb == null || p == null) { if (!_rbWarned) { _rbWarned = true; Plugin.Log.LogWarning("[Upthrow] Rigidbody2D velocity not found: cannot stop hero"); } return; }
+            p.SetValue(rb, Vector2.zero, null);
         }
 
         /// <summary>
@@ -327,6 +349,7 @@ namespace NeedleUpthrow
             {
                 StopHero(hero);
                 _pendingPull = true;
+                _hold = true;
             }
             catch (Exception e)
             {
@@ -336,6 +359,7 @@ namespace NeedleUpthrow
 
         internal static void Tick()
         {
+            if (_hold && Whiff && Plugin.Hero != null) StopHero(Plugin.Hero);
             if (!_pendingPull) return;
             _pendingPull = false;
             try

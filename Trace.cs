@@ -72,11 +72,7 @@ namespace NeedleUpthrow
             if (hero == null) return;
             try
             {
-                if (_rbType == null)
-                {
-                    _rbType = Recon.FindType("Rigidbody2D");
-                    _vel = _rbType != null ? (_rbType.GetProperty("linearVelocity") ?? _rbType.GetProperty("velocity")) : null;
-                }
+                _vel = UpThrow.VelocityProp(out _rbType);
                 var rb = _rbType != null ? hero.GetComponent(_rbType) : null;
                 var v = rb != null && _vel != null ? (Vector2)_vel.GetValue(rb, null) : Vector2.zero;
                 var p = hero.transform.position;
