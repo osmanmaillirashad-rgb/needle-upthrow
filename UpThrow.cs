@@ -240,7 +240,7 @@ namespace NeedleUpthrow
                     break;
                 case "Air Needle L":
                 case "Air Needle R":
-                    if (Whiff) { PlaceNeedle(hero, _whiffY); RotateEffects(hero); }
+                    if (Whiff) { PlaceNeedle(hero, _whiffY, state.EndsWith("L")); RotateEffects(hero); }
                     break;
                 case "Dash":
                     if (Whiff) HaltDash(hero);
@@ -257,7 +257,7 @@ namespace NeedleUpthrow
                     break;
                 case "Enemy Needle L":
                 case "Enemy Needle R":
-                    if (Active) PlaceUpward(hero);
+                    if (Active) PlaceUpward(hero, state.EndsWith("L"));
                     break;
             }
         }
@@ -281,25 +281,26 @@ namespace NeedleUpthrow
             return go != null ? go.transform : null;
         }
 
-        private static void PlaceNeedle(HeroController hero, float y)
+        private static void PlaceNeedle(HeroController hero, float y, bool left)
         {
             var needle = Needle(hero);
             if (needle != null)
             {
-                float sign = needle.localScale.x < 0f ? -1f : 1f;
                 var p = needle.position;
                 needle.position = new Vector3(hero.transform.position.x, y, p.z);
-                // при масштабе +1 (бросок вправо) остриё иглы смотрит к +X, нить идёт сзади (к -X). Поворот +90° * знак
-                // ставит остриё вверх, а нить вниз к герою (знак -90° ставил остриё вниз и нить вверх сквозь платформу)
-                needle.rotation = Quaternion.Euler(0f, 0f, 90f * sign);
-                Plugin.Dbg($"[Upthrow] needle placed at {needle.position}, rotation z={90f * sign}");
+                // масштаб иглы на входе в Air/Enemy Needle ещё от прошлого броска, поэтому сторону берём из имени состояния.
+                // Бросок L (острие к -X, нить сзади к +X): -90° ставит острие вверх. Бросок R (острие к +X): +90°.
+                // По логу 0.9.0: при +90° в обе стороны у L нить уходила вверх, а острие смотрело на Hornet.
+                float angle = left ? -90f : 90f;
+                needle.rotation = Quaternion.Euler(0f, 0f, angle);
+                Plugin.Dbg($"[Upthrow] needle placed at {needle.position}, rotation z={angle}");
             }
             else Plugin.Log.LogWarning("[Upthrow] needle object not found");
         }
 
-        private static void PlaceUpward(HeroController hero)
+        private static void PlaceUpward(HeroController hero, bool left)
         {
-            PlaceNeedle(hero, _needleY);
+            PlaceNeedle(hero, _needleY, left);
             RotateEffects(hero);
 
             // дети героя зеркалятся вместе с ним, поэтому один и тот же локальный поворот -90° даёт «вверх» в обе стороны
@@ -405,7 +406,7 @@ namespace NeedleUpthrow
         /// </summary>
         private static void ClampNeedle(HeroController hero)
         {
-            if (!Whiff || _hold || float.IsNaN(_ceilY)) return;
+            if (!Whiff || float.IsNaN(_ceilY)) return;
             var n = Needle(hero);
             if (n == null || !n.gameObject.activeInHierarchy) return;
             var r = n.GetComponent<Renderer>();
