@@ -68,8 +68,14 @@ namespace NeedleUpthrow
             {
                 if (state == null) return;
                 FindFsm();
-                if (_fsm == null || !ReferenceEquals(__instance, _fsm)) return;
+                if (_fsm == null) return;
+                if (!ReferenceEquals(__instance, _fsm))
+                {
+                    if (Trace.Active) Trace.OnOtherState(__instance, _stateName.GetValue(state, null) as string);
+                    return;
+                }
                 string name = _stateName.GetValue(state, null) as string;
+                if (name == "Antic") Trace.Begin("Antic");
                 UpThrow.OnState(name);
                 if (!Plugin.ProbeEnabled.Value) return;
                 Plugin.Log.LogInfo($"[Harpoon] t={Time.time:F2} state '{name}'");

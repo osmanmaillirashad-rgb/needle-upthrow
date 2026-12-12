@@ -25,6 +25,7 @@ namespace NeedleUpthrow
         internal static ConfigEntry<string> ReconClipFilter;
         internal static ConfigEntry<float> ReconDelay;
         internal static ConfigEntry<bool> ProbeEnabled;
+        internal static ConfigEntry<bool> TraceEnabled;
         internal static ConfigEntry<bool> UpEnabled;
         internal static ConfigEntry<bool> UpPoses;
         internal static ConfigEntry<float> UpAngle, UpOffsetX, UpOffsetY;
@@ -62,6 +63,8 @@ namespace NeedleUpthrow
             ReconDelay = Config.Bind("Recon", "DelaySeconds", 3f,
                 "Сколько секунд ждать после появления героя, прежде чем выгружать (автоматы должны успеть загрузиться).");
 
+            TraceEnabled = Config.Bind("Debug", "TraceThrow", true,
+                "Log hero position, velocity and every hero FSM state for 1.5 s after each needle throw (diagnostics).");
             ProbeEnabled = Config.Bind("Recon", "LogHarpoon", true,
                 "Писать в лог каждый переход автомата броска иглы, нажатие «вверх» и результат луча вверх. " +
                 "Нужно только для разработки.");
@@ -116,6 +119,7 @@ namespace NeedleUpthrow
         {
             UpPose.Tick();
             UpThrow.Tick();
+            Trace.Tick();
         }
 
         private void Update()
@@ -143,7 +147,7 @@ namespace NeedleUpthrow
     {
         public const string Guid = "silksong.needleupthrow";
         public const string Name = "Needle Upthrow";
-        public const string Version = "0.8.0";
+        public const string Version = "0.8.1";
     }
 
     /// <summary>Запоминает героя: HeroController.Update вызывается каждый кадр, пока герой в игре.</summary>
