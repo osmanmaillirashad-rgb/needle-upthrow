@@ -38,6 +38,8 @@ namespace NeedleUpthrow
         // «Enemy Bounce» и длится 0.2-0.9 с. Окно разрешает подмену только сразу после нашего попадания вверх.
         internal const float BounceWindow = 1.2f;
         internal static float BounceStart = -10f;
+        // окно неуязвимости после попадания вверх: Hornet подбрасывает в врага, управления нет (DamageGuard)
+        internal static float InvulnUntil = -10f;
         internal static bool Bouncing => Time.time - BounceStart < BounceWindow;
         /// <summary>Холостой бросок вверх: врага нет, игла летит вверх и возвращается, Hornet остаётся на месте.</summary>
         internal static bool Whiff;
@@ -249,7 +251,16 @@ namespace NeedleUpthrow
                     if (Whiff) EndPoseUntil = Time.time + 1.2f;
                     break;
                 case "Enemy Bounce":
-                    if (Active) BounceStart = Time.time;
+                    if (Active)
+                    {
+                        BounceStart = Time.time;
+                        float inv = Plugin.BounceInvuln.Value;
+                        if (inv > 0f)
+                        {
+                            InvulnUntil = Time.time + inv;
+                            Plugin.Log.LogInfo($"[Upthrow] hit: no contact damage for {inv:F2}s");
+                        }
+                    }
                     break;
                 case "Anim To Idle":
                 case "Harpoon Dash End":

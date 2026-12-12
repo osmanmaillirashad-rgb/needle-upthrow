@@ -35,7 +35,7 @@ namespace NeedleUpthrow
         internal static ConfigEntry<float> UpRange;
         internal static ConfigEntry<float> UpWidth;
         internal static ConfigEntry<bool> UpWhiff, SoarPoses, SoarMirror, BouncePose;
-        internal static ConfigEntry<float> UpNeedleGap;
+        internal static ConfigEntry<float> UpNeedleGap, BounceInvuln;
         internal static ConfigEntry<float> SoarOffsetY;
 
         private bool _reconDone;
@@ -92,6 +92,9 @@ namespace NeedleUpthrow
                 "Зазор между верхом иглы и низом платформы при холостом броске (игла не заходит в платформу).");
             BouncePose = Config.Bind("Upthrow", "BouncePose", true,
                 "После попадания вверх вместо родного горизонтального кувырка показывать позу Silk Soar «удар о потолок».");
+            BounceInvuln = Config.Bind("Upthrow", "BounceInvulnerability", 0.4f,
+                "Сколько секунд после попадания иглой вверх Hornet не получает контактный урон от врагов " +
+                "(пока её подбрасывает и управления нет). Шипы, кислота и прочие ловушки ранят как обычно. 0 = выключено.");
             SoarMirror = Config.Bind("Upthrow", "SoarMirror", false, "Отразить позы Silk Soar, если они смотрят не туда.");
             UpWhiff = Config.Bind("Upthrow", "Whiff", true,
                 "Бросок вверх без врага над головой: игла летит вверх и возвращается, Hornet на месте не подтягивается. " +
@@ -152,7 +155,7 @@ namespace NeedleUpthrow
     {
         public const string Guid = "silksong.needleupthrow";
         public const string Name = "Needle Upthrow";
-        public const string Version = "0.9.1";
+        public const string Version = "0.9.2";
     }
 
     /// <summary>Запоминает героя: HeroController.Update вызывается каждый кадр, пока герой в игре.</summary>
