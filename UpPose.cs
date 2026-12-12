@@ -79,6 +79,13 @@ namespace NeedleUpthrow
             string name = Recon.Get(clip, "name") as string;
             int frame = (int)_curFrame.GetValue(_animator, null);
 
+            // конец холостого броска: родной «Silk Charge End» (наклон вперёд) → поза «встаёт с иглой за спиной»
+            if (Plugin.SoarPoses.Value && UpThrow.EndPose && name == "Silk Charge End")
+            {
+                var ed = FrameOf(hero, "Super Jump Catch Cancel", 4);
+                if (ed != null) { antic = true; return ed; }
+            }
+
             // отскок после попадания вверх: вместо родного кувырка (DownSpikeBounce / Recoil Twirl) кадры Silk Soar
             if (Plugin.BouncePose.Value && UpThrow.Bouncing &&
                 (name == "DownSpikeBounce 1" || name == "DownSpikeBounce 2" || name == "Recoil Twirl"))

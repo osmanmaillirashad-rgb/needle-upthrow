@@ -27,7 +27,11 @@ namespace NeedleUpthrow
         internal static bool Active;
         /// <summary>С начала броска (замах) известно, что бросок будет вверх: над головой есть враг и зажата «вверх».</summary>
         internal static bool Intent;
-        internal static bool WantsUpPose => Active || Whiff || Intent || Bouncing;
+        internal static bool WantsUpPose => Active || Whiff || Intent || Bouncing || EndPose;
+
+        // после холостого броска игра играет клип «Silk Charge End» (наклонённая поза, ~0.4 с): окно, в котором его подменяем
+        internal static float EndPoseUntil = -1f;
+        internal static bool EndPose => Time.time < EndPoseUntil;
 
         // отскок после попадания вверх (родная анимация там горизонтальная, кувырок): окно, в котором рисуем свою позу
         // Родной отскок играет клип DownSpikeBounce 1/2 или Recoil Twirl (по логу), начинается через ~0.1 с после
@@ -228,7 +232,7 @@ namespace NeedleUpthrow
                     _pendingPull = false;
                     _hold = false;
                     Intent = false;
-                    if (state == "Antic") BounceStart = -10f;
+                    if (state == "Antic") { BounceStart = -10f; EndPoseUntil = -1f; }
                     ResetGeometry(hero);
                     if (state == "Antic") Intent = GuessUp(hero);
                     break;
@@ -238,6 +242,9 @@ namespace NeedleUpthrow
                     break;
                 case "Dash":
                     if (Whiff) HaltDash(hero);
+                    break;
+                case "Catch Back":
+                    if (Whiff) EndPoseUntil = Time.time + 1.2f;
                     break;
                 case "Enemy Bounce":
                     if (Active) BounceStart = Time.time;
