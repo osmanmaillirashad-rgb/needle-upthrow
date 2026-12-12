@@ -287,9 +287,10 @@ namespace NeedleUpthrow
                 float sign = needle.localScale.x < 0f ? -1f : 1f;
                 var p = needle.position;
                 needle.position = new Vector3(hero.transform.position.x, y, p.z);
-                // игла нарисована остриём к -X при масштабе +1; поворот на -90° * знак ставит остриё вверх
-                needle.rotation = Quaternion.Euler(0f, 0f, -90f * sign);
-                Plugin.Dbg($"[Upthrow] needle placed at {needle.position}, rotation z={-90f * sign}");
+                // при масштабе +1 (бросок вправо) остриё иглы смотрит к +X, нить идёт сзади (к -X). Поворот +90° * знак
+                // ставит остриё вверх, а нить вниз к герою (знак -90° ставил остриё вниз и нить вверх сквозь платформу)
+                needle.rotation = Quaternion.Euler(0f, 0f, 90f * sign);
+                Plugin.Dbg($"[Upthrow] needle placed at {needle.position}, rotation z={90f * sign}");
             }
             else Plugin.Log.LogWarning("[Upthrow] needle object not found");
         }
